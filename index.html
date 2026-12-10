@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聖誕晚會家長回條</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+/* ======== 設定：換成你的 Supabase 專案資料 ========
+   Supabase → Project Settings → API
+   ・Project URL      → SUPABASE_URL
+   ・anon public key  → SUPABASE_ANON_KEY
+             */
+const SUPABASE_URL = 'https://itveavthzxqvanaswseb.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_KsLPq4es7ZKExIviyfJN8g_NpX_tP4o';
+</script>
+<style>
+:root{
+  --red:#b3202a; --red-d:#7d1219; --gold:#e8b547; --gold-l:#ffe6a3;
+  --cream:#fff8ec; --paper:#fffdf8; --ink:#3a2418; --muted:#8a6f5e;
+  --green:#2f6b3a; --green-l:#e6f2e2; --line:#ecdcc4;
+  --font:'Noto Sans TC',system-ui,sans-serif; --display:'Huninn','Noto Sans TC',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:16px}
+[hidden]{display:none!important}
+
+/* ---------- 示範模式 ---------- */
+.demo-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#222;color:#ffe6a3;
+  font-size:13px;text-align:center;padding:6px 10px}
+.demo-bar a{color:#fff}
+
+/* ================= 家長頁 ================= */
+#parentView{min-height:100vh;padding:0 0 60px;
+  background:
+    radial-gradient(circle at 12% 18%,rgba(255,200,110,.25),transparent 18%),
+    radial-gradient(circle at 88% 30%,rgba(255,170,90,.18),transparent 20%),
+    radial-gradient(circle at 70% 85%,rgba(255,210,140,.12),transparent 25%),
+    linear-gradient(180deg,#3b1d12 0%,#24110b 55%,#1a0c08 100%);}
+.lights{height:34px;position:relative;overflow:hidden}
+.lights::before{content:"";position:absolute;left:-10px;right:-10px;top:-14px;height:30px;
+  border-bottom:2px solid rgba(70,40,20,.9);border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights i{position:absolute;width:9px;height:12px;border-radius:50% 50% 45% 45%;top:12px;
+  background:#ffd77a;box-shadow:0 0 10px 3px rgba(255,200,90,.75);animation:tw 2.4s infinite ease-in-out}
+.lights i:nth-child(3n){background:#ff7b6b;box-shadow:0 0 10px 3px rgba(255,110,90,.6);animation-delay:.6s}
+.lights i:nth-child(4n){background:#9fe39a;box-shadow:0 0 10px 3px rgba(140,230,130,.5);animation-delay:1.2s}
+@keyframes tw{50%{opacity:.45}}
+.hero{text-align:center;padding:6px 18px 22px;position:relative}
+.ribbon{display:inline-block;position:relative;background:var(--red);color:#fff;font-family:var(--display);
+  font-size:17px;letter-spacing:.15em;padding:6px 26px;margin-bottom:6px;box-shadow:0 3px 0 var(--red-d)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;top:0;bottom:0;width:14px;background:var(--red-d)}
+.ribbon::before{left:-12px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
+.ribbon::after{right:-12px;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
+.glow{font-family:var(--display);font-weight:400;font-size:clamp(38px,11vw,58px);margin:6px 0 8px;color:#fff3d6;
+  text-shadow:0 0 6px #ffcf6e,0 0 18px rgba(255,170,60,.85),0 0 36px rgba(255,140,40,.5)}
+.school-pill{display:inline-block;background:var(--red-d);color:#fff;border:2px solid var(--gold);
+  border-radius:999px;padding:5px 18px;font-weight:700;font-size:15px;letter-spacing:.04em}
+.hero-info{margin:16px auto 0;max-width:420px;display:grid;gap:8px}
+.hero-info div{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffeccc;font-size:16px}
+.hero-info b{color:#fff;font-size:20px;font-family:var(--display);font-weight:400}
+.hero-info svg{flex:none}
+
+.card{max-width:460px;margin:0 auto;background:var(--cream);border-radius:22px;padding:22px 20px 24px;
+  box-shadow:0 18px 40px rgba(0,0,0,.45);margin-inline:14px;position:relative}
+@media(min-width:490px){.card{margin-inline:auto}}
+.card::before{content:"";position:absolute;inset:7px;border:1.5px dashed rgba(179,32,42,.28);border-radius:16px;pointer-events:none}
+.card h2{font-family:var(--display);font-weight:400;font-size:24px;margin:0 0 4px;color:var(--red);text-align:center}
+.card .sub{text-align:center;color:var(--muted);font-size:14px;margin:0 0 18px}
+.field{display:block;margin-bottom:14px}
+.field span{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.field input{width:100%;padding:13px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}
+.field input:focus{border-color:var(--gold)}
+.field small{display:block;color:var(--muted);font-size:13px;margin-top:5px}
+.btn{display:block;width:100%;border:none;border-radius:14px;padding:14px;font-size:18px;font-weight:700;
+  background:var(--red);color:#fff;box-shadow:0 4px 0 var(--red-d);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red-d)}
+.btn:disabled{opacity:.55}
+.btn.ghost{background:#fff;color:var(--red);border:2px solid var(--red);box-shadow:none;font-size:16px;padding:11px}
+.msg{min-height:20px;margin-top:10px;font-size:14px;text-align:center;color:var(--red)}
+.who{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.who .av{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;
+  font-family:var(--display);font-size:20px;flex:none}
+.who .nm{font-weight:700;font-size:19px}
+.who .cl{color:var(--muted);font-size:14px}
+.who a{margin-left:auto;font-size:13px;color:var(--muted)}
+.prev{background:var(--green-l);color:var(--green);border-radius:10px;padding:9px 12px;font-size:14px;margin-bottom:14px}
+.q{font-weight:700;margin:4px 0 8px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.choice{border:2px solid var(--line);background:#fff;border-radius:14px;padding:14px 8px;font-size:17px;font-weight:700;color:var(--ink)}
+.choice small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
+.choice.on.yes{border-color:var(--green);background:var(--green-l);color:var(--green)}
+.choice.on.no{border-color:var(--red);background:#fbe7e6;color:var(--red)}
+.counts{background:#fff;border-radius:14px;border:2px solid var(--line);padding:6px 14px;margin-bottom:16px}
+.crow{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.crow+.crow{border-top:1px dashed var(--line)}
+.crow .lb{font-weight:700}
+.crow .lb small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:50%;border:2px solid var(--red);background:#fff;color:var(--red);font-size:22px;line-height:1}
+.step output{width:34px;text-align:center;font-size:22px;font-weight:700}
+.total{text-align:right;font-size:14px;color:var(--muted);padding:4px 0 8px}
+.total b{color:var(--red);font-size:18px}
+.done{text-align:center}
+.done .ok{width:74px;height:74px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;margin:4px auto 10px;font-size:40px}
+.done .sum{background:#fff;border-radius:14px;border:2px solid var(--line);padding:12px;margin:14px 0;font-size:16px;line-height:1.8}
+.done .btn+.btn{margin-top:10px}
+.closed{text-align:center;padding:10px 0;color:var(--muted)}
+.closed b{display:block;color:var(--red);font-size:20px;margin-bottom:6px;font-family:var(--display);font-weight:400}
+.foot{text-align:center;color:#d9bfa0;font-size:13px;margin-top:18px;padding:0 16px}
+.foot b{color:var(--gold-l)}
+
+/* ================= 老師後台 ================= */
+#adminView{min-height:100vh;background:#f7efe3;padding-bottom:50px}
+.login{max-width:360px;margin:12vh auto 0;background:#fff;border-radius:18px;padding:28px 24px;box-shadow:0 10px 30px rgba(80,40,20,.12)}
+.login h1{font-family:var(--display);font-weight:400;color:var(--red);text-align:center;margin:0 0 18px;font-size:26px}
+.topbar{background:var(--red);color:#fff;display:flex;align-items:center;gap:10px;padding:12px 18px;position:sticky;top:0;z-index:10}
+.topbar h1{font-family:var(--display);font-weight:400;font-size:21px;margin:0}
+.topbar .sp{flex:1}
+.tb{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:9px;padding:6px 12px;font-size:14px}
+.tabs{display:flex;gap:4px;padding:12px 18px 0;max-width:1100px;margin:0 auto;flex-wrap:wrap}
+.tab{border:none;background:transparent;padding:10px 16px;border-radius:10px 10px 0 0;font-size:15px;font-weight:700;color:var(--muted)}
+.tab.on{background:#fff;color:var(--red)}
+.panel{max-width:1100px;margin:0 auto;background:#fff;border-radius:0 14px 14px 14px;padding:20px;min-height:300px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--cream);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .v{font-size:30px;font-weight:700;line-height:1.2}
+.kpi .v small{font-size:15px;color:var(--muted);font-weight:500}
+.kpi.hl{background:var(--red);border-color:var(--red);color:#fff}
+.kpi.hl .l,.kpi.hl .v small{color:#ffe0dc}
+.bar{height:8px;border-radius:9px;background:#f1e4d0;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--green)}
+h3{font-size:17px;margin:22px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h3 .sp{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid #f1e6d6;text-align:left;vertical-align:middle}
+th{background:#faf3e8;font-weight:700;color:#6b4c38;white-space:nowrap;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.cls{cursor:pointer}
+tr.cls:hover td{background:#fffaf1}
+tr.tot td{font-weight:700;background:#fbf4e9}
+.tablewrap{overflow:auto;border:1px solid #f1e6d6;border-radius:12px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.y{background:var(--green-l);color:var(--green)}
+.chip.n{background:#fbe7e6;color:var(--red)}
+.chip.w{background:#f3ece2;color:var(--muted)}
+.chip.t{background:#fff1cc;color:#8a6100;font-weight:500}
+.mini{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;font-size:13px;color:var(--ink)}
+.mini.red{color:var(--red);border-color:#f0c9c6}
+.mini.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters select,.filters input{padding:7px 10px;border:1px solid var(--line);border-radius:9px;font-size:14px;background:#fff}
+.unrep{color:var(--muted);font-size:13px;line-height:1.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fffdf9}
+.box label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+.box input[type=text],.box input[type=password],.box input[type=datetime-local],.box textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;margin-bottom:12px}
+.box textarea{min-height:190px;font-size:15px;line-height:1.6}
+.hint{color:var(--muted);font-size:13px;margin:-6px 0 12px;line-height:1.6}
+.pbtn{border:none;background:var(--red);color:#fff;border-radius:10px;padding:10px 18px;font-weight:700;font-size:15px}
+.pbtn.sec{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.okmsg{font-size:14px;margin-top:10px;line-height:1.6}
+.cgroup{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.cgroup header{display:flex;align-items:center;gap:8px;background:#faf3e8;padding:9px 12px;font-weight:700}
+.cgroup header .sp{flex:1}
+.cgroup ul{list-style:none;margin:0;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px}
+.cgroup li{background:#fff;border:1px solid var(--line);border-radius:9px;padding:4px 6px 4px 10px;font-size:14px;display:flex;align-items:center;gap:6px}
+.cgroup li code{color:var(--muted);font-size:12px}
+.cgroup li button{border:none;background:none;color:var(--muted);font-size:13px;padding:2px 4px}
+.switch{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-weight:700}
+.switch input{width:20px;height:20px;accent-color:var(--red)}
+.modal{position:fixed;inset:0;background:rgba(40,20,10,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.modal .in{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px}
+.modal h4{margin:0 0 14px;font-size:18px}
+.modal label{display:block;font-size:14px;font-weight:700;margin-bottom:5px}
+.modal input,.modal select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-bottom:12px}
+.modal .row{display:flex;gap:10px}
+.modal .row>div{flex:1}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.linkbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.linkbox code{background:#faf3e8;border-radius:8px;padding:7px 10px;font-size:13px;word-break:break-all}
+.printctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.printctl label{display:flex;align-items:center;gap:5px;font-size:14px}
+.sheetwrap{background:#e9dfd0;border-radius:12px;padding:18px;overflow:auto}
+
+/* ---------- 通知單（列印） ---------- */
+#printSheet{width:190mm;margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+.notice{position:relative;overflow:hidden;color:#3a2418;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+  border:2.2mm solid #b3202a;outline:.6mm solid #e8b547;outline-offset:-3.4mm;padding:9mm 10mm 7mm}
+.notice.full{height:275mm;font-size:14pt;padding:16mm 13mm 12mm;display:flex;flex-direction:column;justify-content:center;gap:5mm}
+.notice.half{height:136mm;font-size:10.2pt}
+.notice.half+.notice.half{margin-top:3mm}
+.cutline{height:0;border-top:1px dashed #999;margin:0;position:relative}
+.notice .garland{position:absolute;left:0;right:0;top:0;height:7mm;
+  background:radial-gradient(circle at 50% 30%,#e8b547 0 1.1mm,transparent 1.3mm) 0 0/9mm 7mm repeat-x,
+             radial-gradient(circle at 50% 75%,#2f6b3a 0 1.1mm,transparent 1.3mm) 4.5mm 0/9mm 7mm repeat-x}
+.notice .deco{position:absolute;opacity:.9}
+.n-head{text-align:center;position:relative}
+.n-rib{display:inline-block;background:#b3202a;color:#fff;font-family:var(--display);letter-spacing:.2em;
+  padding:.25em 1.4em;font-size:1em;position:relative}
+.n-title{font-family:var(--display);font-size:2.55em;color:#b3202a;margin:.12em 0 .05em;line-height:1.15}
+.n-school{display:inline-block;border:.35mm solid #e8b547;background:#7d1219;color:#fff;border-radius:99px;padding:.15em 1.2em;font-weight:700;font-size:.95em}
+.n-info{display:flex;justify-content:center;gap:1.6em;margin:.75em 0 .6em;flex-wrap:wrap}
+.n-info div{display:flex;align-items:center;gap:.35em;font-weight:700;font-size:1.08em}
+.n-info svg{width:1.2em;height:1.2em}
+.n-body{display:flex;gap:6mm;align-items:stretch}
+.n-text{flex:1;line-height:1.62}
+.n-text p{margin:0 0 .45em}
+.n-text b.dl{color:#b3202a;border-bottom:.4mm solid #e8b547}
+.n-steps{background:#fff6e4;border-radius:2.5mm;padding:.45em .8em;margin-top:.35em}
+.n-steps .t{font-weight:700;color:#b3202a;margin-bottom:.15em}
+.n-steps ol{margin:0;padding-left:1.4em}
+.n-steps li{margin:.05em 0}
+.n-note{font-size:.82em;color:#6b5546;margin-top:.45em;line-height:1.5}
+.n-qr{width:36mm;flex:none;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.notice.full .n-qr{width:52mm}
+.n-qr .qbox{border:.5mm solid #b3202a;border-radius:2.5mm;padding:2mm;background:#fff;width:100%}
+.n-qr .qbox svg{display:block;width:100%;height:auto}
+.n-qr .cap{font-family:var(--display);color:#b3202a;font-size:1.15em;margin-top:.2em}
+.n-qr .url{font-size:.62em;color:#7a6455;word-break:break-all;margin-top:.15em;line-height:1.3}
+.n-sign{text-align:right;font-weight:700;margin-top:.4em}
+
+@media print{
+  @page{size:A4;margin:10mm}
+  body{background:#fff}
+  body *{visibility:hidden}
+  #printSheet,#printSheet *{visibility:visible}
+  #printSheet{position:absolute;left:0;top:0;box-shadow:none;margin:0}
+  .demo-bar{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= 家長頁 ================= -->
+<div id="parentView" hidden>
+  <div class="lights" id="lights"></div>
+  <header class="hero">
+    <div class="ribbon">家長回條</div>
+    <h1 class="glow" id="pTitle">JL聖誕晚會</h1>
+    <div class="school-pill" id="pSchool">AMC空中美語名間分校</div>
+    <div class="hero-info">
+      <div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffcf6e" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span><b id="pDate">12/25（五）</b>　<span id="pTime">晚上 6:00 – 8:00</span></span>
+      </div>
+      <div>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffcf6e" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <span id="pPlace">名間國小操場</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="card">
+    <section id="sClosed" hidden>
+      <div class="closed"><b>回覆已截止</b>謝謝您！如需更改，請直接聯絡班級老師。</div>
+    </section>
+
+    <section id="sFind">
+      <h2>回覆是否參加</h2>
+      <p class="sub">請先輸入孩子資料，確認身分</p>
+      <label class="field"><span>孩子中文全名</span>
+        <input id="fName" autocomplete="off" placeholder="例：王小明"></label>
+      <label class="field"><span>家長手機末 3 碼</span>
+        <input id="fCode" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="例：168">
+        <small>留給補習班的聯絡電話，最後 3 個數字</small></label>
+      <button class="btn" id="bFind">下一步</button>
+      <div class="msg" id="mFind"></div>
+    </section>
+
+    <section id="sForm" hidden>
+      <div class="who">
+        <div class="av" id="wAv">王</div>
+        <div><div class="nm" id="wName"></div><div class="cl" id="wClass"></div></div>
+        <a href="#" id="bNotMe">不是這位？</a>
+      </div>
+      <div class="prev" id="wPrev" hidden></div>
+      <div class="q">請問您與孩子會參加嗎？</div>
+      <div class="choices">
+        <button class="choice yes" data-v="1">🎄 會參加<small>期待見到您！</small></button>
+        <button class="choice no" data-v="0">不克參加<small>下次見囉</small></button>
+      </div>
+      <div id="cntBox" hidden>
+        <div class="q">出席人數</div>
+        <div class="counts">
+          <div class="crow"><div class="lb">大人<small>爸爸、媽媽、爺爺奶奶等</small></div>
+            <div class="step"><button data-k="adults" data-d="-1">−</button><output id="oAdults">1</output><button data-k="adults" data-d="1">＋</button></div></div>
+          <div class="crow"><div class="lb">小孩<small>含學生本人、兄弟姊妹</small></div>
+            <div class="step"><button data-k="kids" data-d="-1">−</button><output id="oKids">1</output><button data-k="kids" data-d="1">＋</button></div></div>
+        </div>
+        <div class="total">共 <b id="oTotal">2</b> 位</div>
+      </div>
+      <button class="btn" id="bSubmit" disabled>送出回覆</button>
+      <div class="msg" id="mForm"></div>
+    </section>
+
+    <section id="sDone" hidden>
+      <div class="done">
+        <div class="ok">✓</div>
+        <h2>已收到您的回覆！</h2>
+        <div class="sum" id="dSum"></div>
+        <button class="btn ghost" id="bEdit">修改回覆</button>
+        <button class="btn ghost" id="bSibling">幫另一位孩子填寫</button>
+      </div>
+    </section>
+  </main>
+  <div class="foot" id="pFoot"></div>
+</div>
+
+<!-- ================= 老師後台 ================= -->
+<div id="adminView" hidden>
+  <div class="login" id="aLogin">
+    <h1>回條後台</h1>
+    <div class="box" style="border:none;padding:0;background:none">
+      <label>後台密碼</label>
+      <input type="password" id="aPw" placeholder="請輸入密碼">
+      <button class="pbtn" id="bLogin" style="width:100%">登入</button>
+      <div class="okmsg" id="mLogin" style="color:var(--red)"></div>
+    </div>
+  </div>
+
+  <div id="aApp" hidden>
+    <div class="topbar">
+      <h1 id="aTitle">聖誕晚會回條後台</h1><div class="sp"></div>
+      <button class="tb" id="bRefresh">↻ 重新整理</button>
+      <button class="tb" id="bLogout">登出</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-t="stats">📊 統計</button>
+      <button class="tab" data-t="roster">👧 學生名單</button>
+      <button class="tab" data-t="settings">⚙️ 活動設定</button>
+      <button class="tab" data-t="print">🖨️ 列印通知單</button>
+    </div>
+
+    <section class="panel" id="tStats"></section>
+
+    <section class="panel" id="tRoster" hidden>
+      <div class="grid2">
+        <div class="box">
+          <label>班級名稱</label>
+          <input type="text" id="rClass" list="classList" placeholder="例：H5、K2、週三英文班">
+          <datalist id="classList"></datalist>
+          <label>學生名單（一行一位：姓名＋空格＋家長手機末 3 碼）</label>
+          <textarea id="rRows" placeholder="王小明 168&#10;陳小美 532&#10;林大寶 0912345907"></textarea>
+          <div class="hint">可直接從 Excel 複製「姓名、電話」兩欄貼上；電話可以貼完整號碼，系統會自動取末 3 碼。</div>
+          <button class="pbtn" id="bAdd">加入名單</button> <span id="rCount" class="hint"></span>
+          <div class="okmsg" id="mAdd"></div>
+        </div>
+        <div>
+          <div class="filters" style="margin-bottom:10px"><b style="flex:1">已登記名單 <span id="rTotal" class="hint"></span></b>
+            <input id="rSearch" placeholder="搜尋姓名"></div>
+          <div id="rList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tSettings" hidden>
+      <div class="grid2">
+        <div class="box">
+          <label>活動名稱</label><input type="text" id="sTitle">
+          <label>主辦單位</label><input type="text" id="sSchool">
+          <div class="row" style="display:flex;gap:10px">
+            <div style="flex:1"><label>日期</label><input type="text" id="sDate"></div>
+            <div style="flex:1"><label>時間</label><input type="text" id="sTime"></div>
+          </div>
+          <label>地點</label><input type="text" id="sPlace">
+          <label>回覆截止時間（留空 = 不設截止）</label><input type="datetime-local" id="sDeadline">
+          <label>補充說明（會顯示在家長頁與通知單，可留空）</label><textarea id="sNote" style="min-height:70px"></textarea>
+          <div class="switch"><input type="checkbox" id="sOpen"><label for="sOpen" style="margin:0">開放家長填寫</label></div>
+          <button class="pbtn" id="bSaveSet">儲存設定</button>
+          <div class="okmsg" id="mSet"></div>
+        </div>
+        <div class="box">
+          <label>修改後台密碼</label>
+          <input type="password" id="sNewPw" placeholder="新密碼（至少 4 個字）">
+          <input type="password" id="sNewPw2" placeholder="再輸入一次">
+          <button class="pbtn sec" id="bPw">更新密碼</button>
+          <div class="okmsg" id="mPw"></div>
+          <hr style="border:none;border-top:1px dashed var(--line);margin:20px 0">
+          <label>家長填寫網址</label>
+          <div class="linkbox"><code id="sUrl"></code><button class="mini" id="bCopy2">複製</button></div>
+          <div class="hint">可直接貼到班級 LINE 群組。後台網址是同一個網址後面加上 <b>#admin</b>。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tPrint" hidden>
+      <div class="linkbox"><b>家長填寫網址：</b><code id="pUrl"></code><button class="mini" id="bCopy">複製連結</button></div>
+      <div class="printctl">
+        <b>版面：</b>
+        <label><input type="radio" name="lay" value="half" checked> 一張 A4 印 2 份（裁半）</label>
+        <label><input type="radio" name="lay" value="full"> 一張 A4 印 1 份</label>
+        <span style="flex:1"></span>
+        <button class="pbtn" id="bPrint">🖨️ 列印</button>
+      </div>
+      <div class="hint">通知單內容會自動帶入「活動設定」的日期、地點、截止時間。印張數請在列印視窗設定（例如全校 300 人，選「一張印 2 份」就印 150 張）。</div>
+      <div class="sheetwrap"><div id="printSheet"></div></div>
+    </section>
+  </div>
+</div>
+
+<div id="modal" class="modal" hidden><div class="in" id="modalIn"></div></div>
+<div class="demo-bar" id="demoBar" hidden>示範模式：資料不會儲存。後台在網址加 <a href="#admin">#admin</a>，示範密碼 xmas1225　｜　<a href="#">家長頁</a></div>
+
+<script>
+/* ======================================================
+   資料存取：正式 = Supabase RPC；示範 = 記憶體
+   ====================================================== */
+const DEMO = SUPABASE_URL.includes('你的');
+let sb = null;
+if (!DEMO) sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const keyOf = s => (s || '').replace(/[\s　]/g, '').replace(/臺/g, '台');
+
+const mock = (() => {
+  let pw = 'xmas1225';
+  const settings = { title:'JL聖誕晚會', school:'AMC空中美語名間分校', event_date:'12/25（五）', event_time:'晚上 6:00 – 8:00',
+    place:'名間國小操場', deadline:'2026-12-18T23:59:00+08:00', note:'', is_open:true };
+  let uid = 1;
+  const students = [];
+  const replies = {};
+  const fails = [];
+  const add = (c, n, code) => students.push({ id:'s' + (uid++), class_name:c, name:n, code, created_at:new Date().toISOString() });
+  [['H5','王小明','168'],['H5','陳小美','532'],['H5','林大寶','907'],['H5','張家豪','221'],
+   ['K2','李安安','310'],['K2','黃小樂','455'],['K2','吳宥宥','618'],['H7','蔡依依','720'],['H7','許書恩','808']]
+   .forEach(r => add(...r));
+  const now = () => new Date().toISOString();
+  replies.s1 = { attend:true, adults:2, kids:1, source:'parent', submitted_at:now(), updated_at:now() };
+  replies.s2 = { attend:false, adults:0, kids:0, source:'parent', submitted_at:now(), updated_at:now() };
+  replies.s5 = { attend:true, adults:1, kids:2, source:'teacher', submitted_at:now(), updated_at:now() };
+  const accepting = () => settings.is_open && (!settings.deadline || Date.now() <= new Date(settings.deadline).getTime());
+  const admin = p => { if (p !== pw) throw new Error('unauthorized'); };
+  const lookup = (n, c) => {
+    const k = keyOf(n); c = (c || '').replace(/\D/g, '');
+    if (!k || c.length !== 3) return { ok:false, reason:'format' };
+    const f = fails.filter(x => x.k === k && Date.now() - x.t < 15 * 60e3).length;
+    if (f >= 5) return { ok:false, reason:'locked' };
+    const s = students.find(x => keyOf(x.name) === k && x.code === c);
+    if (!s) { fails.push({ k, t:Date.now() }); return { ok:false, reason:'notfound', left:4 - f }; }
+    const r = replies[s.id];
+    return { ok:true, student:{ name:s.name, class_name:s.class_name }, reply: r ? { attend:r.attend, adults:r.adults, kids:r.kids, updated_at:r.updated_at } : null, _id:s.id };
+  };
+  return async (fn, a) => {
+    await new Promise(r => setTimeout(r, 150));
+    switch (fn) {
+      case 'xmas_public_info': return { ...settings, accepting:accepting() };
+      case 'xmas_lookup': { const r = lookup(a.p_name, a.p_code); delete r._id; return r; }
+      case 'xmas_submit': {
+        const r = lookup(a.p_name, a.p_code); if (!r.ok) return r;
+        if (!accepting()) return { ok:false, reason:'closed' };
+        let ad = a.p_adults, kd = a.p_kids;
+        if (a.p_attend) { if (ad < 0 || kd < 0 || ad > 10 || kd > 10 || ad + kd < 1) return { ok:false, reason:'count' }; }
+        else { ad = 0; kd = 0; }
+        const old = replies[r._id];
+        replies[r._id] = { attend:a.p_attend, adults:ad, kids:kd, source:'parent', submitted_at: old ? old.submitted_at : now(), updated_at: now() };
+        return { ok:true };
+      }
+      case 'xmas_admin_login': return a.p_pw === pw;
+      case 'xmas_admin_data': admin(a.p_pw);
+        return { settings:{ ...settings }, students: students.map(s => ({ ...s, ...(replies[s.id] || { attend:null, adults:null, kids:null, source:null, submitted_at:null, updated_at:null }) })) };
+      case 'xmas_admin_save_settings': admin(a.p_pw);
+        Object.assign(settings, { ...a.p, deadline: a.p.deadline || null }); return { ok:true };
+      case 'xmas_admin_add_students': { admin(a.p_pw);
+        let added = 0; const skipped = [];
+        for (const r of a.p_rows) {
+          const n = (r.name || '').replace(/[\s　]+/g, ''), c = (r.code || '').replace(/\D/g, '');
+          if (!n || c.length !== 3) { skipped.push({ name:n, why:'末3碼格式不對' }); continue; }
+          if (students.some(s => keyOf(s.name) === keyOf(n) && s.code === c)) { skipped.push({ name:n, why:'已經登記過' }); continue; }
+          add(a.p_class.trim(), n, c); added++;
+        }
+        return { ok:true, added, skipped }; }
+      case 'xmas_admin_update_student': { admin(a.p_pw);
+        const n = (a.p_name || '').replace(/[\s　]+/g, ''), c = (a.p_code || '').replace(/\D/g, '');
+        if (!n || c.length !== 3 || !a.p_class.trim()) return { ok:false, reason:'format' };
+        if (students.some(s => s.id !== a.p_id && keyOf(s.name) === keyOf(n) && s.code === c)) return { ok:false, reason:'duplicate' };
+        Object.assign(students.find(s => s.id === a.p_id), { class_name:a.p_class.trim(), name:n, code:c }); return { ok:true }; }
+      case 'xmas_admin_delete_student': admin(a.p_pw);
+        students.splice(students.findIndex(s => s.id === a.p_id), 1); delete replies[a.p_id]; return { ok:true };
+      case 'xmas_admin_delete_class': admin(a.p_pw);
+        for (let i = students.length - 1; i >= 0; i--) if (students[i].class_name === a.p_class) { delete replies[students[i].id]; students.splice(i, 1); }
+        return { ok:true };
+      case 'xmas_admin_set_reply': admin(a.p_pw);
+        if (a.p_attend === null) delete replies[a.p_id];
+        else { const old = replies[a.p_id];
+          replies[a.p_id] = { attend:a.p_attend, adults:a.p_attend ? a.p_adults : 0, kids:a.p_attend ? a.p_kids : 0, source:'teacher', submitted_at: old ? old.submitted_at : now(), updated_at:now() }; }
+        return { ok:true };
+      case 'xmas_admin_change_pw': admin(a.p_pw);
+        if ((a.p_new || '').length < 4) return { ok:false, reason:'short' };
+        pw = a.p_new; return { ok:true };
+    }
+    throw new Error('unknown ' + fn);
+  };
+})();
+
+async function rpc(fn, args = {}) {
+  if (DEMO) return mock(fn, args);
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message || 'error');
+  return data;
+}
+
+/* ---------- 小工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const WK = '日一二三四五六';
+function tp(iso) { const d = new Date(new Date(iso).getTime() + 8 * 3600e3);
+  return { y:d.getUTCFullYear(), m:d.getUTCMonth() + 1, d:d.getUTCDate(), w:WK[d.getUTCDay()], h:d.getUTCHours(), mi:d.getUTCMinutes() }; }
+const p2 = n => String(n).padStart(2, '0');
+function fmtDay(iso) { const t = tp(iso); return `${t.m}/${t.d}（${t.w}）`; }
+function fmtDT(iso) { if (!iso) return ''; const t = tp(iso); return `${t.m}/${t.d}（${t.w}）${p2(t.h)}:${p2(t.mi)}`; }
+function fmtDeadline(iso) { const t = tp(iso);
+  const time = (t.h === 23 && t.mi === 59) ? '' : ` ${t.h < 12 ? '上午' : t.h < 18 ? '下午' : '晚上'} ${t.h % 12 || 12}:${p2(t.mi)}`;
+  return `${t.m}/${t.d}（${t.w}）${time}`; }
+function toLocalInput(iso) { if (!iso) return ''; const t = tp(iso); return `${t.y}-${p2(t.m)}-${p2(t.d)}T${p2(t.h)}:${p2(t.mi)}`; }
+const fromLocalInput = v => v ? new Date(v + ':00+08:00').toISOString() : '';
+const parentUrl = () => location.origin + location.pathname;
+const ss = { get:k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+             set:(k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} },
+             del:k => { try { sessionStorage.removeItem(k); } catch (e) {} } };
+const byClass = (a, b) => a.localeCompare(b, 'zh-Hant', { numeric:true });
+
+/* ======================================================
+   家長頁
+   ====================================================== */
+const P = { name:'', code:'', attend:null, adults:1, kids:1, info:null };
+const REASON = {
+  format:'請輸入孩子中文全名，以及手機末 3 碼（3 個數字）',
+  locked:'輸入錯誤太多次，請 15 分鐘後再試，或直接聯絡班級老師',
+  closed:'回覆已截止，如需更改請直接聯絡班級老師',
+  count:'請填寫正確的出席人數',
+};
+function reasonText(r) {
+  if (r.reason === 'notfound') return r.left > 0
+    ? `查無資料，請確認孩子姓名與手機末 3 碼是否正確（還可以再試 ${r.left} 次）`
+    : REASON.locked;
+  return REASON[r.reason] || '發生錯誤，請稍後再試';
+}
+function showP(id) { ['sClosed','sFind','sForm','sDone'].forEach(s => $(s).hidden = s !== id); window.scrollTo(0, 0); }
+
+async function initParent() {
+  $('lights').innerHTML = Array.from({ length:16 }, (_, i) => `<i style="left:${3 + i * 6.2}%;top:${12 + Math.sin(i / 15 * Math.PI) * 8}px;animation-delay:${(i % 5) * .4}s"></i>`).join('');
+  try {
+    const s = P.info = await rpc('xmas_public_info');
+    $('pTitle').textContent = s.title; $('pSchool').textContent = s.school;
+    $('pDate').textContent = s.event_date; $('pTime').textContent = s.event_time; $('pPlace').textContent = s.place;
+    document.title = s.title + '｜家長回條';
+    $('pFoot').innerHTML = (s.deadline ? `請於 <b>${esc(fmtDeadline(s.deadline))}</b> 前回覆　` : '') + (s.note ? '<br>' + esc(s.note) : '') ;
+    if (!s.accepting) showP('sClosed');
+  } catch (e) { $('mFind').textContent = '連線失敗，請重新整理頁面'; }
+}
+
+$('bFind').onclick = async () => {
+  const n = $('fName').value, c = $('fCode').value;
+  $('mFind').textContent = ''; $('bFind').disabled = true;
+  try {
+    const r = await rpc('xmas_lookup', { p_name:n, p_code:c });
+    if (!r.ok) { $('mFind').textContent = reasonText(r); return; }
+    P.name = n; P.code = c;
+    fillForm(r);
+  } catch (e) { $('mFind').textContent = '連線失敗，請稍後再試'; }
+  finally { $('bFind').disabled = false; }
+};
+$('fCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bFind').click(); });
+
+function fillForm(r) {
+  $('wName').textContent = r.student.name; $('wClass').textContent = r.student.class_name + ' 班';
+  $('wAv').textContent = r.student.name.slice(-1);
+  P.student = r.student;
+  if (r.reply) {
+    $('wPrev').hidden = false;
+    $('wPrev').textContent = `您已在 ${fmtDT(r.reply.updated_at)} 回覆過：${r.reply.attend ? `參加，共 ${r.reply.adults + r.reply.kids} 位` : '不克參加'}。可直接修改後重新送出。`;
+    P.attend = r.reply.attend;
+    if (r.reply.attend) { P.adults = r.reply.adults; P.kids = r.reply.kids; }
+  } else { $('wPrev').hidden = true; P.attend = null; P.adults = 1; P.kids = 1; }
+  renderChoice(); $('mForm').textContent = ''; showP('sForm');
+}
+function renderChoice() {
+  document.querySelectorAll('.choice').forEach(b => b.classList.toggle('on', P.attend !== null && (b.dataset.v === '1') === P.attend));
+  $('cntBox').hidden = P.attend !== true;
+  $('oAdults').textContent = P.adults; $('oKids').textContent = P.kids; $('oTotal').textContent = P.adults + P.kids;
+  $('bSubmit').disabled = P.attend === null;
+}
+document.querySelectorAll('.choice').forEach(b => b.onclick = () => { P.attend = b.dataset.v === '1'; renderChoice(); });
+document.querySelectorAll('.step button').forEach(b => b.onclick = () => {
+  const k = b.dataset.k; P[k] = Math.max(0, Math.min(10, P[k] + Number(b.dataset.d))); renderChoice(); });
+$('bNotMe').onclick = e => { e.preventDefault(); $('fName').value = ''; showP('sFind'); $('fName').focus(); };
+
+$('bSubmit').onclick = async () => {
+  if (P.attend && P.adults + P.kids < 1) { $('mForm').textContent = REASON.count; return; }
+  $('bSubmit').disabled = true; $('mForm').textContent = '';
+  try {
+    const r = await rpc('xmas_submit', { p_name:P.name, p_code:P.code, p_attend:P.attend, p_adults:P.adults, p_kids:P.kids });
+    if (!r.ok) { $('mForm').textContent = reasonText(r); return; }
+    $('dSum').innerHTML = `<b>${esc(P.student.name)}</b>（${esc(P.student.class_name)} 班）<br>` +
+      (P.attend ? `🎄 參加：大人 ${P.adults} 位、小孩 ${P.kids} 位<br>共 <b style="color:var(--red)">${P.adults + P.kids}</b> 位`
+                : '不克參加，謝謝您的回覆！');
+    showP('sDone');
+  } catch (e) { $('mForm').textContent = '送出失敗，請稍後再試'; }
+  finally { $('bSubmit').disabled = P.attend === null; }
+};
+$('bEdit').onclick = () => { showP('sForm'); $('wPrev').hidden = true; };
+$('bSibling').onclick = () => { $('fName').value = ''; $('fCode').value = P.code; showP('sFind'); $('fName').focus(); };
+
+/* ======================================================
+   老師後台
+   ====================================================== */
+const A = { pw:'', data:null, tab:'stats', classFilter:'', statusFilter:'', q:'' };
+
+async function initAdmin() {
+  const saved = ss.get('xmas_pw');
+  if (saved) { A.pw = saved; if (await loadAdmin()) return; }
+  $('aLogin').hidden = false; $('aApp').hidden = true;
+}
+$('bLogin').onclick = async () => {
+  $('mLogin').textContent = '';
+  try {
+    const ok = await rpc('xmas_admin_login', { p_pw:$('aPw').value });
+    if (!ok) { $('mLogin').textContent = '密碼不對'; return; }
+    A.pw = $('aPw').value; ss.set('xmas_pw', A.pw); await loadAdmin();
+  } catch (e) { $('mLogin').textContent = '連線失敗：' + e.message; }
+};
+$('aPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
+$('bLogout').onclick = () => { ss.del('xmas_pw'); A.pw = ''; $('aPw').value = ''; $('aApp').hidden = true; $('aLogin').hidden = false; };
+$('bRefresh').onclick = () => loadAdmin();
+
+async function loadAdmin() {
+  try {
+    A.data = await rpc('xmas_admin_data', { p_pw:A.pw });
+  } catch (e) {
+    if (/unauthorized/.test(e.message)) { ss.del('xmas_pw'); $('aApp').hidden = true; $('aLogin').hidden = false; return false; }
+    alertMsg('讀取失敗：' + e.message); return false;
+  }
+  $('aLogin').hidden = true; $('aApp').hidden = false;
+  $('aTitle').textContent = A.data.settings.title + '｜回條後台';
+  renderAll(); return true;
+}
+function renderAll() { renderStats(); renderRoster(); renderSettings(); renderPrint(); }
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  A.tab = t.dataset.t;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  ['stats','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
+});
+
+function classStats() {
+  const map = {};
+  for (const s of A.data.students) {
+    const c = map[s.class_name] ||= { name:s.class_name, total:0, rep:0, yes:0, no:0, adults:0, kids:0, waiting:[] };
+    c.total++;
+    if (s.attend === null || s.attend === undefined) c.waiting.push(s.name);
+    else { c.rep++; if (s.attend) { c.yes++; c.adults += s.adults; c.kids += s.kids; } else c.no++; }
+  }
+  return Object.values(map).sort((a, b) => byClass(a.name, b.name));
+}
+
+function renderStats() {
+  const cs = classStats();
+  const T = cs.reduce((t, c) => { for (const k of ['total','rep','yes','no','adults','kids']) t[k] += c[k]; return t; },
+    { total:0, rep:0, yes:0, no:0, adults:0, kids:0 });
+  const pct = T.total ? Math.round(T.rep / T.total * 100) : 0;
+  const s = A.data.settings;
+  const status = !s.is_open ? '<span class="chip n">已關閉填寫</span>'
+    : (s.deadline && Date.now() > new Date(s.deadline)) ? '<span class="chip n">已過截止時間</span>'
+    : `<span class="chip y">開放填寫中</span>${s.deadline ? ` <span class="hint">截止 ${esc(fmtDT(s.deadline))}</span>` : ''}`;
+
+  let h = `<div style="margin-bottom:12px">${status}</div>
+  <div class="kpis">
+    <div class="kpi hl"><div class="l">預計出席總人數</div><div class="v">${T.adults + T.kids} <small>人</small></div>
+      <div class="l" style="margin-top:2px">大人 ${T.adults}・小孩 ${T.kids}</div></div>
+    <div class="kpi"><div class="l">回覆率</div><div class="v">${T.rep}<small> / ${T.total}</small></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="kpi"><div class="l">參加的學生</div><div class="v" style="color:var(--green)">${T.yes} <small>位</small></div></div>
+    <div class="kpi"><div class="l">不克參加</div><div class="v" style="color:var(--red)">${T.no} <small>位</small></div></div>
+    <div class="kpi"><div class="l">還沒回覆</div><div class="v">${T.total - T.rep} <small>位</small></div></div>
+  </div>`;
+
+  if (!cs.length) { h += `<p class="hint">還沒有學生名單，請先到「學生名單」分班登記。</p>`; $('tStats').innerHTML = h; return; }
+
+  h += `<h3>各班統計 <span class="hint" style="font-weight:400">點班級可看明細</span></h3>
+  <div class="tablewrap"><table><thead><tr><th>班級</th><th class="n">學生</th><th class="n">已回覆</th><th class="n">參加</th><th class="n">不參加</th>
+  <th class="n">大人</th><th class="n">小孩</th><th class="n">出席合計</th><th>還沒回覆</th></tr></thead><tbody>`;
+  for (const c of cs) h += `<tr class="cls" data-c="${esc(c.name)}"><td><b>${esc(c.name)}</b></td><td class="n">${c.total}</td><td class="n">${c.rep}</td>
+    <td class="n">${c.yes}</td><td class="n">${c.no}</td><td class="n">${c.adults}</td><td class="n">${c.kids}</td><td class="n"><b>${c.adults + c.kids}</b></td>
+    <td class="unrep">${c.waiting.length ? esc(c.waiting.join('、')) : '<span class="chip y">全班已回覆</span>'}</td></tr>`;
+  h += `<tr class="tot"><td>合計</td><td class="n">${T.total}</td><td class="n">${T.rep}</td><td class="n">${T.yes}</td><td class="n">${T.no}</td>
+    <td class="n">${T.adults}</td><td class="n">${T.kids}</td><td class="n">${T.adults + T.kids}</td><td></td></tr></tbody></table></div>`;
+
+  const classes = cs.map(c => c.name);
+  h += `<h3>回覆明細<span class="sp"></span>
+    <span class="filters">
+      <select id="fClass"><option value="">全部班級</option>${classes.map(c => `<option ${c === A.classFilter ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <select id="fStatus">${[['','全部狀態'],['yes','參加'],['no','不參加'],['wait','還沒回覆']].map(([v, l]) => `<option value="${v}" ${v === A.statusFilter ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input id="fQ" placeholder="搜尋姓名" value="${esc(A.q)}">
+      <button class="mini" id="bCsv">⬇ 下載 Excel (CSV)</button>
+    </span></h3><div id="detail"></div>`;
+  $('tStats').innerHTML = h;
+  document.querySelectorAll('tr.cls').forEach(r => r.onclick = () => { A.classFilter = r.dataset.c; $('fClass').value = A.classFilter; renderDetail(); $('detail').scrollIntoView({ behavior:'smooth' }); });
+  $('fClass').onchange = e => { A.classFilter = e.target.value; renderDetail(); };
+  $('fStatus').onchange = e => { A.statusFilter = e.target.value; renderDetail(); };
+  $('fQ').oninput = e => { A.q = e.target.value; renderDetail(); };
+  $('bCsv').onclick = downloadCsv;
+  renderDetail();
+}
+
+function filteredStudents() {
+  return A.data.students.filter(s => {
+    if (A.classFilter && s.class_name !== A.classFilter) return false;
+    const st = s.attend === null || s.attend === undefined ? 'wait' : s.attend ? 'yes' : 'no';
+    if (A.statusFilter && st !== A.statusFilter) return false;
+    if (A.q && !s.name.includes(A.q.trim())) return false;
+    return true;
+  }).sort((a, b) => byClass(a.class_name, b.class_name));
+}
+function renderDetail() {
+  const list = filteredStudents();
+  if (!list.length) { $('detail').innerHTML = '<p class="hint">沒有符合的資料</p>'; return; }
+  $('detail').innerHTML = `<div class="tablewrap"><table><thead><tr><th>班級</th><th>姓名</th><th>末3碼</th><th>狀態</th>
+    <th class="n">大人</th><th class="n">小孩</th><th>回覆時間</th><th></th></tr></thead><tbody>${list.map(s => {
+      const w = s.attend === null || s.attend === undefined;
+      const chip = w ? '<span class="chip w">還沒回覆</span>' : s.attend ? '<span class="chip y">參加</span>' : '<span class="chip n">不參加</span>';
+      return `<tr><td>${esc(s.class_name)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.code)}</td><td>${chip}${s.source === 'teacher' ? ' <span class="chip t">老師代填</span>' : ''}</td>
+        <td class="n">${w ? '' : s.adults}</td><td class="n">${w ? '' : s.kids}</td><td class="hint" style="margin:0">${w ? '' : esc(fmtDT(s.updated_at))}</td>
+        <td><button class="mini" data-r="${esc(s.id)}">${w ? '代填' : '修改'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
+  $('detail').querySelectorAll('[data-r]').forEach(b => b.onclick = () => editReply(b.dataset.r));
+}
+
+function editReply(id) {
+  const s = A.data.students.find(x => x.id === id);
+  const cur = s.attend === null || s.attend === undefined ? '' : s.attend ? 'yes' : 'no';
+  openModal(`<h4>${esc(s.name)}（${esc(s.class_name)}）回覆</h4>
+    <label>狀態</label><select id="mAtt"><option value="">還沒回覆（清除）</option><option value="yes">參加</option><option value="no">不參加</option></select>
+    <div class="row" id="mCnt"><div><label>大人</label><input type="number" id="mAd" min="0" max="10" value="${s.adults ?? 1}"></div>
+      <div><label>小孩</label><input type="number" id="mKd" min="0" max="10" value="${s.kids ?? 1}"></div></div>
+    <div class="hint">用於家長交紙本或電話回覆時，由老師代填。</div>
+    <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="mOk">儲存</button></div>`);
+  $('mAtt').value = cur;
+  const sync = () => $('mCnt').style.display = $('mAtt').value === 'yes' ? 'flex' : 'none';
+  $('mAtt').onchange = sync; sync();
+  $('mCancel').onclick = closeModal;
+  $('mOk').onclick = async () => {
+    const v = $('mAtt').value;
+    await call('xmas_admin_set_reply', { p_id:id, p_attend: v === '' ? null : v === 'yes',
+      p_adults: Math.max(0, +$('mAd').value || 0), p_kids: Math.max(0, +$('mKd').value || 0) });
+    closeModal(); await loadAdmin();
+  };
+}
+
+function downloadCsv() {
+  const rows = [['班級','姓名','手機末3碼','狀態','大人','小孩','合計','回覆時間','來源']];
+  for (const s of A.data.students.slice().sort((a, b) => byClass(a.class_name, b.class_name))) {
+    const w = s.attend === null || s.attend === undefined;
+    rows.push([s.class_name, s.name, "'" + s.code, w ? '還沒回覆' : s.attend ? '參加' : '不參加',
+      w ? '' : s.adults, w ? '' : s.kids, w ? '' : s.adults + s.kids, w ? '' : fmtDT(s.updated_at),
+      w ? '' : s.source === 'teacher' ? '老師代填' : '家長']);
+  }
+  rows.push([]); rows.push(['班級','學生','已回覆','參加','不參加','大人','小孩','出席合計']);
+  for (const c of classStats()) rows.push([c.name, c.total, c.rep, c.yes, c.no, c.adults, c.kids, c.adults + c.kids]);
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = `${A.data.settings.title}_回條統計.csv`; a.click();
+}
+
+/* ---------- 學生名單 ---------- */
+function parseRows(text) {
+  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const parts = l.split(/[\s,，\t]+/).filter(Boolean);
+    if (parts.length < 2) return { name:parts[0] || '', code:'' };
+    const digits = parts[parts.length - 1].replace(/\D/g, '');
+    if (!digits) return { name:parts.join(''), code:'' };
+    return { name:parts.slice(0, -1).join(''), code:digits.slice(-3) };
+  });
+}
+$('rRows').oninput = () => { const n = parseRows($('rRows').value).length; $('rCount').textContent = n ? `共 ${n} 位` : ''; };
+$('bAdd').onclick = async () => {
+  const cls = $('rClass').value.trim(), rows = parseRows($('rRows').value);
+  if (!cls) { $('mAdd').innerHTML = '<span style="color:var(--red)">請先填班級名稱</span>'; return; }
+  if (!rows.length) { $('mAdd').innerHTML = '<span style="color:var(--red)">請貼上學生名單</span>'; return; }
+  const r = await call('xmas_admin_add_students', { p_class:cls, p_rows:rows });
+  if (!r) return;
+  let m = `<span style="color:var(--green)">✓ ${esc(cls)} 加入 ${r.added} 位</span>`;
+  if (r.skipped && r.skipped.length) m += `<br><span style="color:var(--red)">略過 ${r.skipped.length} 位：${r.skipped.map(x => `${esc(x.name || '(空白)')}（${esc(x.why)}）`).join('、')}</span>`;
+  $('mAdd').innerHTML = m;
+  if (r.added) $('rRows').value = '';
+  $('rCount').textContent = '';
+  await loadAdmin();
+};
+$('rSearch').oninput = renderRoster;
+function renderRoster() {
+  const q = $('rSearch').value.trim();
+  const groups = {};
+  for (const s of A.data.students) (groups[s.class_name] ||= []).push(s);
+  const names = Object.keys(groups).sort(byClass);
+  $('classList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  $('rTotal').textContent = `${names.length} 班・${A.data.students.length} 位`;
+  if (!names.length) { $('rList').innerHTML = '<p class="hint">還沒有登記任何學生</p>'; return; }
+  $('rList').innerHTML = names.map(n => {
+    const list = groups[n].filter(s => !q || s.name.includes(q));
+    if (q && !list.length) return '';
+    return `<div class="cgroup"><header>${esc(n)} <span class="hint" style="margin:0;font-weight:400">${groups[n].length} 位</span><span class="sp"></span>
+      <button class="mini" data-addto="${esc(n)}">＋加人</button><button class="mini red" data-delc="${esc(n)}">刪除整班</button></header>
+      <ul>${list.map(s => `<li>${esc(s.name)} <code>${esc(s.code)}</code><button data-ed="${esc(s.id)}" title="修改">✎</button><button data-del="${esc(s.id)}" title="刪除">✕</button></li>`).join('')}</ul></div>`;
+  }).join('');
+  $('rList').querySelectorAll('[data-addto]').forEach(b => b.onclick = () => { $('rClass').value = b.dataset.addto; $('rRows').focus(); });
+  $('rList').querySelectorAll('[data-delc]').forEach(b => b.onclick = async () => {
+    if (!confirm(`確定刪除「${b.dataset.delc}」整班（含已回覆資料）？`)) return;
+    await call('xmas_admin_delete_class', { p_class:b.dataset.delc }); await loadAdmin(); });
+  $('rList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const s = A.data.students.find(x => x.id === b.dataset.del);
+    if (!confirm(`確定刪除 ${s.name}？`)) return;
+    await call('xmas_admin_delete_student', { p_id:s.id }); await loadAdmin(); });
+  $('rList').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editStudent(b.dataset.ed));
+}
+function editStudent(id) {
+  const s = A.data.students.find(x => x.id === id);
+  openModal(`<h4>修改學生資料</h4>
+    <label>班級</label><input id="eC" value="${esc(s.class_name)}">
+    <div class="row"><div><label>姓名</label><input id="eN" value="${esc(s.name)}"></div>
+    <div><label>手機末3碼</label><input id="eK" value="${esc(s.code)}" maxlength="3" inputmode="numeric"></div></div>
+    <div class="okmsg" id="eM" style="color:var(--red)"></div>
+    <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="mOk">儲存</button></div>`);
+  $('mCancel').onclick = closeModal;
+  $('mOk').onclick = async () => {
+    const r = await call('xmas_admin_update_student', { p_id:id, p_class:$('eC').value, p_name:$('eN').value, p_code:$('eK').value });
+    if (!r) return;
+    if (!r.ok) { $('eM').textContent = r.reason === 'duplicate' ? '已有同名同末3碼的學生' : '請確認班級、姓名、末3碼（3 個數字）'; return; }
+    closeModal(); await loadAdmin();
+  };
+}
+
+/* ---------- 活動設定 ---------- */
+function renderSettings() {
+  const s = A.data.settings;
+  $('sTitle').value = s.title; $('sSchool').value = s.school; $('sDate').value = s.event_date; $('sTime').value = s.event_time;
+  $('sPlace').value = s.place; $('sDeadline').value = toLocalInput(s.deadline); $('sNote').value = s.note || ''; $('sOpen').checked = s.is_open;
+  $('sUrl').textContent = parentUrl();
+}
+$('bSaveSet').onclick = async () => {
+  const p = { title:$('sTitle').value.trim(), school:$('sSchool').value.trim(), event_date:$('sDate').value.trim(), event_time:$('sTime').value.trim(),
+    place:$('sPlace').value.trim(), deadline:fromLocalInput($('sDeadline').value), note:$('sNote').value.trim(), is_open:$('sOpen').checked };
+  const r = await call('xmas_admin_save_settings', { p });
+  if (r) { $('mSet').innerHTML = '<span style="color:var(--green)">✓ 已儲存</span>'; await loadAdmin(); }
+};
+$('bPw').onclick = async () => {
+  const a = $('sNewPw').value, b = $('sNewPw2').value;
+  if (a.length < 4) { $('mPw').innerHTML = '<span style="color:var(--red)">至少 4 個字</span>'; return; }
+  if (a !== b) { $('mPw').innerHTML = '<span style="color:var(--red)">兩次輸入不一樣</span>'; return; }
+  const r = await call('xmas_admin_change_pw', { p_new:a });
+  if (r && r.ok) { A.pw = a; ss.set('xmas_pw', a); $('sNewPw').value = $('sNewPw2').value = ''; $('mPw').innerHTML = '<span style="color:var(--green)">✓ 密碼已更新</span>'; }
+};
+
+/* ---------- 列印通知單 ---------- */
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize:4, margin:0, scalable:true });
+}
+const SNOW = c => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2.5L15 4M9 20l3-2.5L15 20"/></svg>`;
+const STAR = c => `<svg viewBox="0 0 24 24" fill="${c}"><path d="M12 2l2.6 6.9L22 9.3l-5.8 4.6L18.2 21 12 17l-6.2 4 2-7.1L2 9.3l7.4-.4z"/></svg>`;
+const ICAL = `<svg viewBox="0 0 24 24" fill="none" stroke="#b3202a" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`;
+const IPIN = `<svg viewBox="0 0 24 24" fill="none" stroke="#b3202a" stroke-width="2.2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+
+function noticeHtml(s, url, size) {
+  const dl = s.deadline ? `請於 <b class="dl">${esc(fmtDeadline(s.deadline))}</b> 前` : '請儘早';
+  const d = size === 'full' ? 14 : 9;
+  return `<div class="notice ${size}">
+    <div class="garland"></div>
+    <div class="deco" style="left:5mm;top:10mm;width:${d}mm">${SNOW('#c9a24a')}</div>
+    <div class="deco" style="right:6mm;top:11mm;width:${d * .8}mm">${STAR('#e8b547')}</div>
+    <div class="deco" style="right:${d + 9}mm;top:${d + 6}mm;width:${d * .5}mm">${SNOW('#b3202a')}</div>
+    <div class="deco" style="left:${d + 7}mm;top:${d + 7}mm;width:${d * .45}mm">${STAR('#b3202a')}</div>
+    <div class="n-head">
+      <div class="n-rib">活動通知</div>
+      <div class="n-title">${esc(s.title)}</div>
+      <div class="n-school">${esc(s.school)}</div>
+    </div>
+    <div class="n-info"><div>${ICAL}${esc(s.event_date)} ${esc(s.event_time)}</div><div>${IPIN}${esc(s.place)}</div></div>
+    <div class="n-body">
+      <div class="n-text">
+        <p>親愛的家長您好：</p>
+        <p>　　${esc(s.school)}將於 <b>${esc(s.event_date)}${esc(s.event_time)}</b> 在 <b>${esc(s.place)}</b> 舉辦「${esc(s.title)}」，誠摯邀請您與孩子一同參加，共度溫馨又歡樂的聖誕夜！</p>
+        <p>　　為方便我們安排場地與座位，${dl}掃描 QR code 回覆是否參加及出席人數，謝謝您！</p>
+        ${s.note ? `<p>　　${esc(s.note)}</p>` : ''}
+        <div class="n-steps"><div class="t">✎ 填寫方式</div><ol>
+          <li>用手機相機掃描右邊的 QR code</li>
+          <li>輸入<b>孩子中文全名</b>＋<b>家長手機末 3 碼</b></li>
+          <li>選擇是否參加、填寫出席人數後送出</li></ol></div>
+        <div class="n-note">※ 手機末 3 碼為您留給補習班的聯絡電話末 3 碼；兄弟姊妹請分別填寫。<br>※ 送出後仍可用同樣方式修改；如無法填寫，請直接告知班級老師。</div>
+      </div>
+      <div class="n-qr"><div class="qbox">${qrSvg(url)}</div><div class="cap">掃我回覆</div><div class="url">${esc(url)}</div></div>
+    </div>
+    <div class="n-sign">${esc(s.school)}　敬啟</div>
+  </div>`;
+}
+function renderPrint() {
+  const url = parentUrl();
+  $('pUrl').textContent = url;
+  const lay = document.querySelector('input[name=lay]:checked').value;
+  const s = A.data.settings;
+  $('printSheet').innerHTML = lay === 'full' ? noticeHtml(s, url, 'full') : noticeHtml(s, url, 'half') + noticeHtml(s, url, 'half');
+}
+document.querySelectorAll('input[name=lay]').forEach(r => r.onchange = renderPrint);
+$('bPrint').onclick = () => window.print();
+const copyUrl = btn => { navigator.clipboard?.writeText(parentUrl()).then(() => { btn.textContent = '已複製 ✓'; setTimeout(() => btn.textContent = '複製連結', 1500); }); };
+$('bCopy').onclick = () => copyUrl($('bCopy'));
+$('bCopy2').onclick = () => copyUrl($('bCopy2'));
+
+/* ---------- 共用 ---------- */
+async function call(fn, args) {
+  try { return await rpc(fn, { p_pw:A.pw, ...args }); }
+  catch (e) {
+    if (/unauthorized/.test(e.message)) { alertMsg('登入已失效，請重新登入'); $('bLogout').click(); }
+    else alertMsg('發生錯誤：' + e.message);
+    return null;
+  }
+}
+function openModal(html) { $('modalIn').innerHTML = html; $('modal').hidden = false; }
+function closeModal() { $('modal').hidden = true; }
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+function alertMsg(t) { openModal(`<h4>提醒</h4><p>${esc(t)}</p><div class="acts"><button class="mini pri" id="mCancel">好</button></div>`); $('mCancel').onclick = closeModal; }
+
+/* ---------- 路由 ---------- */
+let parentInited = false, adminInited = false;
+function route() {
+  const isAdmin = location.hash === '#admin';
+  $('parentView').hidden = isAdmin; $('adminView').hidden = !isAdmin;
+  if (isAdmin && !adminInited) { adminInited = true; initAdmin(); }
+  if (!isAdmin && !parentInited) { parentInited = true; initParent(); }
+}
+window.addEventListener('hashchange', route);
+$('demoBar').hidden = !DEMO;
+route();
+</script>
+</body>
+</html>
