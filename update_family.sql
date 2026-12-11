@@ -130,7 +130,7 @@ begin
 end $$;
 
 -- 設為一家人（選到的人原本若已有家人，會一起併成同一家）
--- 回覆合併：有人參加 → 全家參加，大人、小孩各取最多的那筆；都沒參加 → 用最新的那筆
+-- 回覆合併：有人參加 → 全家參加，大人取最多的那筆，小孩取最多的那筆（至少等於有回覆參加的孩子數）；都沒參加 → 用最新的那筆
 create or replace function xmas_admin_set_family(p_pw text, p_ids uuid[]) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -149,7 +149,8 @@ begin
     return json_build_object('ok', false, 'reason', 'need2');
   end if;
 
-  select bool_or(r.attend), max(r.adults) filter (where r.attend), max(r.kids) filter (where r.attend)
+  select bool_or(r.attend), max(r.adults) filter (where r.attend),
+         greatest(max(r.kids) filter (where r.attend), count(*) filter (where r.attend))
     into has_yes, ra, rk
     from xmas_replies r join xmas_students s on s.id = r.student_id where s.family_id = fid;
 

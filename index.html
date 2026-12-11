@@ -599,7 +599,7 @@ const mock = (() => {
         if (ms.length < 2) return { ok:false, reason:'need2' };
         ms.forEach(s => s.family_id = fid);
         const rs = ms.map(s => replies[s.id]).filter(Boolean), ys = rs.filter(r => r.attend);
-        if (ys.length) ms.forEach(s => replies[s.id] = { ...(replies[s.id] || { submitted_at:now(), source:'teacher' }), attend:true, adults:Math.max(...ys.map(r => r.adults)), kids:Math.max(...ys.map(r => r.kids)), reason:'', updated_at:now() });
+        if (ys.length) ms.forEach(s => replies[s.id] = { ...(replies[s.id] || { submitted_at:now(), source:'teacher' }), attend:true, adults:Math.max(...ys.map(r => r.adults)), kids:Math.max(ys.length, ...ys.map(r => r.kids)), reason:'', updated_at:now() });
         else if (rs.length) { const l = rs.sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0]; ms.forEach(s => replies[s.id] = { ...l }); }
         return { ok:true, count:ms.length }; }
       case 'xmas_admin_unset_family': { admin(a.p_pw);
@@ -803,7 +803,7 @@ function units(list) {
   const m = new Map();
   for (const s of list) { const k = s.family_id || s.id; if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
   return [...m.values()].map(ms => { ms.sort(sortStu);
-    return { ms, anchor:ms[0], adults:Math.max(...ms.map(x => x.adults || 0)), kids:Math.max(...ms.map(x => x.kids || 0)) }; });
+    return { ms, anchor:ms[0], adults:Math.max(...ms.map(x => x.adults || 0)), kids:Math.max(ms.length, ...ms.map(x => x.kids || 0)) }; });
 }
 const famTag = s => { const sb = sibsOf(s); return sb.length ? `<span class="tag fam" data-fam="1" title="一家人設定">👨‍👩‍👧 同家：${esc(sb.map(x => x.name).join('、'))}</span>` : ''; };
 function classStats(dim = A.statDim) {
@@ -981,7 +981,7 @@ function openFamily() {
   const sugg = Object.entries(byPhone).filter(([, ms]) => ms.length > 1 && !ms.every(s => s.family_id && s.family_id === ms[0].family_id))
     .map(([ph, ms]) => ({ ph, ms:ms.sort(sortStu) })).sort((a, b) => sortStu(a.ms[0], b.ms[0]));
   const nm = s => `<b>${esc(s.name)}</b><small class="hint" style="margin:0"> ${esc(s.class_name)}</small>`;
-  const reply = ms => { const r = ms.find(s => !isWait(s)); return r ? (r.attend ? `<span class="chip y">參加 大${Math.max(...ms.filter(s => s.attend).map(s => s.adults))} 小${Math.max(...ms.filter(s => s.attend).map(s => s.kids))}</span>` : '<span class="chip n">不參加</span>') : '<span class="chip w">還沒回覆</span>'; };
+  const reply = ms => { const r = ms.find(s => !isWait(s)); return r ? (r.attend ? `<span class="chip y">參加 大${Math.max(...ms.filter(s => s.attend).map(s => s.adults))} 小${Math.max(ms.filter(s => s.attend).length, ...ms.filter(s => s.attend).map(s => s.kids))}</span>` : '<span class="chip n">不參加</span>') : '<span class="chip w">還沒回覆</span>'; };
   const q = FAM.q.trim();
   const found = q ? S.filter(s => s.name.includes(q) || (s.phone || '').endsWith(q) || s.code === q).sort(sortStu).slice(0, 30) : [];
   openModal(`<h4>👨‍👩‍👧 設定一家人（兄弟姊妹）</h4>
@@ -997,7 +997,7 @@ function openFamily() {
     </div>
     <b>✅ 已設定的家庭（${famList.length}）</b>
     <div class="fambox">${famList.map(ms => `<div class="fr">${ms.map(s => `<span class="tag fam" style="cursor:default">${esc(s.name)} <small>${esc(s.class_name)}</small><button class="xb" data-un="${esc(s.id)}" title="移出這一家">✕</button></span>`).join('')}<span class="sp"></span>${reply(ms)}</div>`).join('') || '<div class="hint">還沒有</div>'}</div>
-    <div class="hint">綁定時若兄弟姊妹已各自回覆，會合併成一份：大人、小孩各取最多的那筆。</div>
+    <div class="hint">綁定時若兄弟姊妹已各自回覆，會合併成一份：大人取最多的那筆；小孩取最多的那筆，但至少是參加的孩子數。</div>
     <div class="acts"><button class="mini pri" id="mCancel">完成</button></div>`);
   $('modalIn').classList.add('wide');
   const done = async () => { await loadAdmin(); openFamily(); };
