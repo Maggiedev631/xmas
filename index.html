@@ -235,7 +235,18 @@ details.cgroup>summary .sp{flex:1}
 .switch{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-weight:700}
 .switch input{width:20px;height:20px;accent-color:var(--red)}
 .modal{position:fixed;inset:0;background:rgba(40,20,10,.45);display:grid;place-items:center;z-index:40;padding:16px}
-.modal .in{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:460px;font-size:17px}
+.modal .in{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:460px;font-size:17px;max-height:calc(100vh - 32px);overflow:auto}
+.modal .in.wide{max-width:720px}
+.tag.fam{background:#fff1cc;color:#9a5b00;cursor:pointer}
+.fambox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 14px;font-size:15px}
+.fambox .fr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #f0e4d2}
+.fambox .fr:first-child{border-top:0}
+.fambox .fr .sp{flex:1}
+.fambox label.pick{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 2px;margin:0;font-weight:400;cursor:pointer;white-space:nowrap;flex-wrap:wrap}
+.fambox label.pick input{width:20px!important;height:20px;flex:none;margin:0;padding:0}
+.fambox label.pick small{white-space:nowrap}
+.fambox .xb{border:0;background:#f6ece0;border-radius:6px;padding:0 6px;margin-left:2px;cursor:pointer;color:#9a3b2b}
+.famnote{background:#fff6dd;border:1.5px dashed var(--gold);border-radius:10px;padding:9px 12px;font-size:14.5px;margin-bottom:14px;color:#7a5200}
 .modal h4{margin:0 0 14px;font-size:18px}
 .modal label{display:block;font-size:14px;font-weight:700;margin-bottom:5px}
 .modal input,.modal select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-bottom:12px}
@@ -348,6 +359,7 @@ details.cgroup>summary .sp{flex:1}
         <div><div class="nm" id="wName"></div><div class="cl" id="wClass"></div></div>
         <a href="#" id="bNotMe">不是這位？</a>
       </div>
+      <div class="famnote" id="wFam" hidden></div>
       <div class="prev" id="wPrev" hidden></div>
       <div class="q">請問您與孩子會參加嗎？</div>
       <div class="choices">
@@ -434,7 +446,7 @@ details.cgroup>summary .sp{flex:1}
         </div>
         <div>
           <div class="filters" style="margin-bottom:10px"><b>已登記名單 <span id="rTotal" class="hint"></span></b><span id="rSegWrap"></span><span style="flex:1"></span>
-            <input id="rSearch" placeholder="搜尋姓名"></div>
+            <button class="mini" id="bFamR">👨‍👩‍👧 設定一家人</button><input id="rSearch" placeholder="搜尋姓名"></div>
           <div id="rList"></div>
         </div>
       </div>
@@ -507,10 +519,13 @@ const mock = (() => {
   const replies = {};
   const fails = [];
   const add = (c, n, code, care = '', eng = '', phone = '', parent = '') => students.push({ id:'s' + (uid++), class_name:c, name:n, code, care_class:care, eng_class:eng,
-    phone: phone || ('0912345' + code), parent_name: parent || (n + '媽媽'), follow_status:'', follow_note:'', follow_at:null, created_at:new Date().toISOString() });
+    phone: phone || ('0912345' + code), parent_name: parent || (n + '媽媽'), family_id:null, follow_status:'', follow_note:'', follow_at:null, created_at:new Date().toISOString() });
   [['五年級','王小明','168','茄茂班','H5(A)'],['五年級','陳小美','532','Cherry班','H5'],['五年級','林大寶','907','',''],['三年級','張家豪','221','依庭班','H3'],
    ['一年級','李安安','310','育惠班','K1(A)'],['一年級','黃小樂','455','Cherry班',''],['二年級','吳宥宥','618','Vicky班','H2(B)'],['國一','蔡依依','720','','H7(A)'],['未分年級','許書恩','808','','H1']]
    .forEach(r => add(...r));
+  add('四年級','吳秉宜','017','Cherry班','H4','0980210017'); add('五年級','吳秉峯','017','Cherry班','H5','0980210017');
+  students[9].family_id = students[10].family_id = 'f1'; students[0].phone = students[3].phone = '0911222333';
+  const fam = s => students.filter(x => x.id === s.id || (s.family_id && x.family_id === s.family_id));
   const now = () => new Date().toISOString();
   replies.s1 = { attend:true, adults:2, kids:1, source:'parent', submitted_at:now(), updated_at:now() };
   replies.s2 = { attend:false, adults:0, kids:0, reason:'家中有事', source:'parent', submitted_at:now(), updated_at:now() };
@@ -524,8 +539,9 @@ const mock = (() => {
     if (f >= 5) return { ok:false, reason:'locked' };
     const s = students.find(x => keyOf(x.name) === k && x.code === c);
     if (!s) { fails.push({ k, t:Date.now() }); return { ok:false, reason:'notfound', left:4 - f }; }
-    const r = replies[s.id];
-    return { ok:true, student:{ name:s.name, class_name:s.class_name, care_class:s.care_class, eng_class:s.eng_class }, reply: r ? { attend:r.attend, adults:r.adults, kids:r.kids, reason:r.reason || '', updated_at:r.updated_at } : null, _id:s.id };
+    const r = replies[s.id] || fam(s).map(x => replies[x.id]).filter(Boolean)[0];
+    return { ok:true, student:{ name:s.name, class_name:s.class_name, care_class:s.care_class, eng_class:s.eng_class },
+      siblings: fam(s).filter(x => x.id !== s.id).map(x => ({ name:x.name, class_name:x.class_name })), reply: r ? { attend:r.attend, adults:r.adults, kids:r.kids, reason:r.reason || '', updated_at:r.updated_at } : null, _id:s.id };
   };
   return async (fn, a) => {
     await new Promise(r => setTimeout(r, 150));
@@ -538,8 +554,8 @@ const mock = (() => {
         let ad = a.p_adults, kd = a.p_kids;
         if (a.p_attend) { if (ad < 0 || kd < 0 || ad > 10 || kd > 10 || ad + kd < 1) return { ok:false, reason:'count' }; }
         else { ad = 0; kd = 0; }
-        const old = replies[r._id];
-        replies[r._id] = { attend:a.p_attend, adults:ad, kids:kd, reason: a.p_attend ? '' : (a.p_reason || '').trim().slice(0, 200), source:'parent', submitted_at: old ? old.submitted_at : now(), updated_at: now() };
+        for (const f of fam(students.find(x => x.id === r._id))) { const old = replies[f.id];
+          replies[f.id] = { attend:a.p_attend, adults:ad, kids:kd, reason: a.p_attend ? '' : (a.p_reason || '').trim().slice(0, 200), source:'parent', submitted_at: old ? old.submitted_at : now(), updated_at: now() }; }
         return { ok:true };
       }
       case 'xmas_admin_login': return a.p_pw === pw;
@@ -572,10 +588,24 @@ const mock = (() => {
         for (let i = students.length - 1; i >= 0; i--) if (students[i].class_name === a.p_class) { delete replies[students[i].id]; students.splice(i, 1); }
         return { ok:true };
       case 'xmas_admin_set_reply': admin(a.p_pw);
-        if (a.p_attend === null) delete replies[a.p_id];
-        else { const old = replies[a.p_id];
-          replies[a.p_id] = { attend:a.p_attend, adults:a.p_attend ? a.p_adults : 0, kids:a.p_attend ? a.p_kids : 0, reason: a.p_attend ? '' : (a.p_reason || '').trim().slice(0, 200), source:'teacher', submitted_at: old ? old.submitted_at : now(), updated_at:now() }; }
+        for (const f of fam(students.find(x => x.id === a.p_id))) {
+          if (a.p_attend === null) delete replies[f.id];
+          else { const old = replies[f.id];
+            replies[f.id] = { attend:a.p_attend, adults:a.p_attend ? a.p_adults : 0, kids:a.p_attend ? a.p_kids : 0, reason: a.p_attend ? '' : (a.p_reason || '').trim().slice(0, 200), source:'teacher', submitted_at: old ? old.submitted_at : now(), updated_at:now() }; } }
         return { ok:true };
+      case 'xmas_admin_set_family': { admin(a.p_pw);
+        const fid = 'f' + (uid++), olds = new Set(students.filter(s => a.p_ids.includes(s.id) && s.family_id).map(s => s.family_id));
+        const ms = students.filter(s => a.p_ids.includes(s.id) || olds.has(s.family_id));
+        if (ms.length < 2) return { ok:false, reason:'need2' };
+        ms.forEach(s => s.family_id = fid);
+        const rs = ms.map(s => replies[s.id]).filter(Boolean), ys = rs.filter(r => r.attend);
+        if (ys.length) ms.forEach(s => replies[s.id] = { ...(replies[s.id] || { submitted_at:now(), source:'teacher' }), attend:true, adults:Math.max(...ys.map(r => r.adults)), kids:Math.max(...ys.map(r => r.kids)), reason:'', updated_at:now() });
+        else if (rs.length) { const l = rs.sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0]; ms.forEach(s => replies[s.id] = { ...l }); }
+        return { ok:true, count:ms.length }; }
+      case 'xmas_admin_unset_family': { admin(a.p_pw);
+        const s = students.find(x => x.id === a.p_id), fid = s.family_id; s.family_id = null;
+        const rest = students.filter(x => fid && x.family_id === fid); if (rest.length < 2) rest.forEach(x => x.family_id = null);
+        return { ok:true }; }
       case 'xmas_admin_change_pw': admin(a.p_pw);
         if ((a.p_new || '').length < 4) return { ok:false, reason:'short' };
         pw = a.p_new; return { ok:true };
@@ -658,14 +688,16 @@ function fillForm(r) {
   $('wName').textContent = r.student.name; $('wClass').textContent = [r.student.class_name, r.student.eng_class].filter(Boolean).join('・');
   const XI = ['🎄','🎅','⛄','🦌','🎁','🔔','⭐','🧦','🍪','❄️','🍭','🤶'];
   $('wAv').textContent = XI[Math.floor(Math.random() * XI.length)];
-  P.student = r.student;
+  P.student = r.student; P.sibs = r.siblings || [];
+  $('wFam').hidden = !P.sibs.length;
+  if (P.sibs.length) $('wFam').innerHTML = `👨‍👩‍👧 這份回條是<b>全家共用</b>的，送出後會一起幫 <b>${P.sibs.map(x => esc(x.name)).join('、')}</b> 回覆。<br>人數請填<b>全家</b>要來的大人和小孩（孩子們都要算進去）。`;
   if (r.reply) {
     $('wPrev').hidden = false;
     $('wPrev').textContent = `您已在 ${fmtDT(r.reply.updated_at)} 回覆過：${r.reply.attend ? `參加，共 ${r.reply.adults + r.reply.kids} 位` : '不克參加'}。可直接修改後重新送出。`;
     P.attend = r.reply.attend;
     if (r.reply.attend) { P.adults = r.reply.adults; P.kids = r.reply.kids; P.reason = ''; }
     else { P.adults = 1; P.kids = 1; P.reason = r.reply.reason || ''; }
-  } else { $('wPrev').hidden = true; P.attend = null; P.adults = 1; P.kids = 1; P.reason = ''; }
+  } else { $('wPrev').hidden = true; P.attend = null; P.adults = 1; P.kids = 1 + P.sibs.length; P.reason = ''; }
   $('fReason').value = P.reason;
   renderChoice(); $('mForm').textContent = ''; showP('sForm');
 }
@@ -691,7 +723,7 @@ $('bSubmit').onclick = async () => {
   try {
     const r = await rpc('xmas_submit', { p_name:P.name, p_code:P.code, p_attend:P.attend, p_adults:P.adults, p_kids:P.kids, p_reason: P.attend ? '' : $('fReason').value.trim() });
     if (!r.ok) { $('mForm').textContent = reasonText(r); return; }
-    $('dSum').innerHTML = `<b>${esc(P.student.name)}</b>（${esc(P.student.class_name)} 班）<br>` +
+    $('dSum').innerHTML = `<b>${esc([P.student.name, ...P.sibs.map(x => x.name)].join('、'))}</b>${P.sibs.length ? '（全家一起）' : `（${esc(P.student.class_name)}）`}<br>` +
       (P.attend ? `🎄 參加：大人 ${P.adults} 位、小孩 ${P.kids} 位<br>共 <b style="color:var(--red)">${P.adults + P.kids}</b> 位`
                 : '不克參加，謝謝您的回覆！' + ($('fReason').value.trim() ? `<br><span style="color:var(--muted)">原因：${esc($('fReason').value.trim())}</span>` : ''));
     showP('sDone');
@@ -765,15 +797,25 @@ const tagHtml = s => (s.care_class ? `<span class="tag care">${esc(s.care_class)
 const segHtml = (id, cur) => `<span class="seg" id="${id}">${Object.entries(DIMS).map(([k, d]) => `<button data-d="${k}" class="${k === cur ? 'on' : ''}">依${d.label}</button>`).join('')}</span>`;
 const isWait = s => s.attend === null || s.attend === undefined;
 
+/* 一家人：兄弟姊妹共用一份回覆，大人小孩只算一次（取最多的那筆），算在年級最小的那位 */
+const sibsOf = s => s.family_id ? A.data.students.filter(x => x.family_id === s.family_id && x.id !== s.id) : [];
+function units(list) {
+  const m = new Map();
+  for (const s of list) { const k = s.family_id || s.id; if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
+  return [...m.values()].map(ms => { ms.sort(sortStu);
+    return { ms, anchor:ms[0], adults:Math.max(...ms.map(x => x.adults || 0)), kids:Math.max(...ms.map(x => x.kids || 0)) }; });
+}
+const famTag = s => { const sb = sibsOf(s); return sb.length ? `<span class="tag fam" data-fam="1" title="一家人設定">👨‍👩‍👧 同家：${esc(sb.map(x => x.name).join('、'))}</span>` : ''; };
 function classStats(dim = A.statDim) {
   const map = {};
+  const grp = key => map[key] ||= { name:key, total:0, rep:0, yes:0, no:0, adults:0, kids:0, waiting:[] };
   for (const s of A.data.students) {
-    const key = gv(s, dim);
-    const c = map[key] ||= { name:key, total:0, rep:0, yes:0, no:0, adults:0, kids:0, waiting:[] };
+    const c = grp(gv(s, dim));
     c.total++;
     if (isWait(s)) c.waiting.push(s.name);
-    else { c.rep++; if (s.attend) { c.yes++; c.adults += s.adults; c.kids += s.kids; } else c.no++; }
+    else { c.rep++; if (s.attend) c.yes++; else c.no++; }
   }
+  for (const u of units(A.data.students.filter(s => !isWait(s) && s.attend))) { const c = grp(gv(u.anchor, dim)); c.adults += u.adults; c.kids += u.kids; }
   return Object.values(map).sort((a, b) => sortNames(dim, a.name, b.name));
 }
 
@@ -843,28 +885,31 @@ function renderAttend() {
   if (!A.showAttend) { box.innerHTML = ''; return; }
   const dim = A.attDim;
   const list = A.data.students.filter(s => !isWait(s) && s.attend).sort(sortStu);
+  const us = units(list), nFam = us.filter(u => u.ms.length > 1).length;
   const groups = {};
-  for (const s of list) (groups[gv(s, dim)] ||= []).push(s);
+  for (const u of us) (groups[gv(u.anchor, dim)] ||= []).push(u);
   const names = Object.keys(groups).sort((a, b) => sortNames(dim, a, b));
-  const tot = list.reduce((t, s) => ({ a:t.a + s.adults, k:t.k + s.kids }), { a:0, k:0 });
+  const tot = us.reduce((t, u) => ({ a:t.a + u.adults, k:t.k + u.kids }), { a:0, k:0 });
   box.innerHTML = `<div class="attend">
     <h3 style="margin-top:4px">🎄 參加名單 ${segHtml('attSeg', dim)}<span class="sp"></span>
-      <button class="mini" id="bAttCsv">⬇ 下載參加名單</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
-    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）</div>
+      <button class="mini" id="bFamA">👨‍👩‍👧 設定一家人</button><button class="mini" id="bAttCsv">⬇ 下載參加名單</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
+    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹合併成一筆，人數只算一次，放在年紀最小的那位' : ''}</div>
     ${names.length ? `<div class="agrid">${names.map(n => {
-      const g = groups[n], a = g.reduce((t, s) => t + s.adults, 0), k = g.reduce((t, s) => t + s.kids, 0);
-      return `<div class="agroup"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${g.length} 位・<b>${a + k}</b> 人</span></div>
+      const g = groups[n], a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
+      return `<div class="agroup"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${cnt} 位・<b>${a + k}</b> 人</span></div>
         <div class="asub">大人 ${a}・小孩 ${k}</div>
-        <ul>${g.map(s => `<li><b>${esc(s.name)}</b><span class="hint" style="margin:0">${dim !== 'class_name' ? esc(s.class_name) + '・' : ''}大${s.adults} 小${s.kids}</span></li>`).join('')}</ul></div>`;
+        <ul>${g.map(u => `<li><span>${u.ms.length > 1 ? '👨‍👩‍👧 ' : ''}${u.ms.map((s, i) => `<b>${esc(s.name)}</b>${u.ms.length > 1 || dim !== 'class_name' ? `<small class="hint" style="margin:0"> ${esc(s.class_name)}</small>` : ''}`).join('＋')}</span><span class="hint" style="margin:0;white-space:nowrap">大${u.adults} 小${u.kids}</span></li>`).join('')}</ul></div>`;
     }).join('')}</div>` : '<p class="hint">目前還沒有人回覆參加</p>'}
   </div>`;
   $('attSeg').querySelectorAll('button').forEach(b => b.onclick = () => { A.attDim = b.dataset.d; renderAttend(); });
   $('bAttClose').onclick = () => { A.showAttend = false; renderStats(); };
+  $('bFamA').onclick = () => openFamily();
   $('bAttCsv').onclick = () => {
-    const rows = [['年級','姓名','安親班','英文班','大人','小孩','合計','家長','電話']];
-    for (const s of list) rows.push([s.class_name, s.name, s.care_class || '', s.eng_class || '', s.adults, s.kids, s.adults + s.kids, s.parent_name || '', "'" + fmtPhone(s.phone || '')]);
+    const rows = [['年級','姓名','安親班','英文班','兄弟姊妹','大人','小孩','合計','家長','電話']];
+    for (const u of us) u.ms.forEach((s, i) => rows.push([s.class_name, s.name, s.care_class || '', s.eng_class || '', u.ms.filter(x => x !== s).map(x => x.name).join('、'),
+      i ? '' : u.adults, i ? '' : u.kids, i ? '（同上一家）' : u.adults + u.kids, s.parent_name || '', "'" + fmtPhone(s.phone || '')]));
     rows.push([]); rows.push([DIMS[dim].label, '參加學生', '大人', '小孩', '出席合計']);
-    for (const n of names) { const g = groups[n]; const a = g.reduce((t, s) => t + s.adults, 0), k = g.reduce((t, s) => t + s.kids, 0); rows.push([n, g.length, a, k, a + k]); }
+    for (const n of names) { const g = groups[n]; const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0); rows.push([n, g.reduce((t, u) => t + u.ms.length, 0), a, k, a + k]); }
     rows.push(['合計', list.length, tot.a, tot.k, tot.a + tot.k]);
     const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const el = document.createElement('a');
@@ -887,22 +932,25 @@ function filteredStudents() {
 function renderDetail() {
   const list = filteredStudents();
   if (!list.length) { $('detail').innerHTML = '<p class="hint">沒有符合的資料</p>'; return; }
-  const sum = list.reduce((t, s) => { if (!isWait(s) && s.attend) { t.y++; t.p += s.adults + s.kids; } return t; }, { y:0, p:0 });
+  const att = list.filter(s => !isWait(s) && s.attend);
+  const sum = { y:att.length, p:units(att).reduce((t, u) => t + u.adults + u.kids, 0) };
   $('detail').innerHTML = `<div class="hint" style="margin:0 0 8px">共 ${list.length} 位・參加 ${sum.y} 位・出席 ${sum.p} 人</div>
     <div class="tablewrap"><table><thead><tr><th>年級</th><th>姓名</th><th>安親班／英文班</th><th>末3碼</th><th>狀態</th>
     <th class="n">大人</th><th class="n">小孩</th><th>回覆時間</th><th></th></tr></thead><tbody>${list.map(s => {
       const w = isWait(s);
       const chip = w ? '<span class="chip w">還沒回覆</span>' : s.attend ? '<span class="chip y">參加</span>' : '<span class="chip n">不參加</span>';
-      return `<tr><td>${esc(s.class_name)}</td><td><b>${esc(s.name)}</b></td><td>${tagHtml(s)}</td><td>${esc(s.code)}</td><td>${chip}${s.source === 'teacher' ? ' <span class="chip t">老師代填</span>' : ''}${!w && !s.attend && s.reason ? `<span class="rsn">原因：${esc(s.reason)}</span>` : ''}${s.follow_note ? `<span class="rsn">📞 ${esc(s.follow_note)}</span>` : ''}</td>
+      return `<tr><td>${esc(s.class_name)}</td><td><b>${esc(s.name)}</b>${famTag(s) ? '<br>' + famTag(s) : ''}</td><td>${tagHtml(s)}</td><td>${esc(s.code)}</td><td>${chip}${s.source === 'teacher' ? ' <span class="chip t">老師代填</span>' : ''}${!w && !s.attend && s.reason ? `<span class="rsn">原因：${esc(s.reason)}</span>` : ''}${s.follow_note ? `<span class="rsn">📞 ${esc(s.follow_note)}</span>` : ''}</td>
         <td class="n">${w ? '' : s.adults}</td><td class="n">${w ? '' : s.kids}</td><td class="hint" style="margin:0">${w ? '' : esc(fmtDT(s.updated_at))}</td>
         <td><button class="mini" data-r="${esc(s.id)}">${w ? '代填' : '修改'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   $('detail').querySelectorAll('[data-r]').forEach(b => b.onclick = () => editReply(b.dataset.r));
+  $('detail').querySelectorAll('[data-fam]').forEach(b => b.onclick = () => openFamily());
 }
 
 function editReply(id) {
   const s = A.data.students.find(x => x.id === id);
   const cur = isWait(s) ? '' : s.attend ? 'yes' : 'no';
-  openModal(`<h4>${esc(s.name)}（${esc(s.class_name)}）回覆</h4>
+  const sb = sibsOf(s);
+  openModal(`<h4>${esc(s.name)}（${esc(s.class_name)}）回覆</h4>${sb.length ? `<div class="famnote">👨‍👩‍👧 會一起套用到同家的 ${esc(sb.map(x => x.name).join('、'))}，人數請填全家</div>` : ''}
     <label>狀態</label><select id="mAtt"><option value="">還沒回覆（清除）</option><option value="yes">參加</option><option value="no">不參加</option></select>
     <div class="row" id="mCnt"><div><label>大人</label><input type="number" id="mAd" min="0" max="10" value="${s.adults ?? 1}"></div>
       <div><label>小孩</label><input type="number" id="mKd" min="0" max="10" value="${s.kids ?? 1}"></div></div>
@@ -921,12 +969,61 @@ function editReply(id) {
   };
 }
 
+/* ---------- 一家人設定 ---------- */
+const FAM = { q:'', pick:new Set() };
+function openFamily() {
+  const S = A.data.students, byId = id => S.find(s => s.id === id);
+  const fams = {};
+  for (const s of S) if (s.family_id) (fams[s.family_id] ||= []).push(s);
+  const famList = Object.values(fams).map(ms => ms.sort(sortStu)).sort((a, b) => sortStu(a[0], b[0]));
+  const byPhone = {};
+  for (const s of S) { const ph = (s.phone || '').replace(/\D/g, ''); if (ph.length >= 8) (byPhone[ph] ||= []).push(s); }
+  const sugg = Object.entries(byPhone).filter(([, ms]) => ms.length > 1 && !ms.every(s => s.family_id && s.family_id === ms[0].family_id))
+    .map(([ph, ms]) => ({ ph, ms:ms.sort(sortStu) })).sort((a, b) => sortStu(a.ms[0], b.ms[0]));
+  const nm = s => `<b>${esc(s.name)}</b><small class="hint" style="margin:0"> ${esc(s.class_name)}</small>`;
+  const reply = ms => { const r = ms.find(s => !isWait(s)); return r ? (r.attend ? `<span class="chip y">參加 大${Math.max(...ms.filter(s => s.attend).map(s => s.adults))} 小${Math.max(...ms.filter(s => s.attend).map(s => s.kids))}</span>` : '<span class="chip n">不參加</span>') : '<span class="chip w">還沒回覆</span>'; };
+  const q = FAM.q.trim();
+  const found = q ? S.filter(s => s.name.includes(q) || (s.phone || '').endsWith(q) || s.code === q).sort(sortStu).slice(0, 30) : [];
+  openModal(`<h4>👨‍👩‍👧 設定一家人（兄弟姊妹）</h4>
+    <div class="hint" style="margin:0 0 10px">綁成一家後：家長只要填一次，全家一起回覆；統計時大人、小孩只算一次。</div>
+    ${sugg.length ? `<b>💡 建議（同一支家長電話）</b> <button class="mini pri" id="fAll">全部綁定（${sugg.length} 組）</button>
+    <div class="fambox">${sugg.map((g, i) => `<div class="fr">${g.ms.map(nm).join('＋')}<span class="hint" style="margin:0">📞${esc(fmtPhone(g.ph))}</span><span class="sp"></span><button class="mini" data-sg="${i}">綁成一家</button></div>`).join('')}</div>` : ''}
+    <b>✋ 自己選</b>
+    <div class="fambox">
+      <input id="fQ2" placeholder="輸入姓名、電話或末3碼搜尋" value="${esc(FAM.q)}" style="width:100%">
+      ${found.map(s => `<label class="pick"><input type="checkbox" data-pk="${esc(s.id)}" ${FAM.pick.has(s.id) ? 'checked' : ''}>${nm(s)}${s.phone ? `<small class="hint" style="margin:0">📞${esc(fmtPhone(s.phone))}</small>` : ''}${s.family_id ? '<small class="hint" style="margin:0">（已有家人）</small>' : ''}</label>`).join('') || (q ? '<div class="hint">找不到</div>' : '')}
+      <div class="fr" style="border-top:1px solid var(--line);margin-top:6px">已選：${[...FAM.pick].map(id => byId(id)).filter(Boolean).map(s => `<span class="tag grade">${esc(s.name)}<button class="xb" data-unpk="${esc(s.id)}">✕</button></span>`).join('') || '<span class="hint" style="margin:0">（勾選 2 位以上）</span>'}
+        <span class="sp"></span><button class="mini pri" id="fSet" ${FAM.pick.size < 2 ? 'disabled' : ''}>設為一家人</button></div>
+    </div>
+    <b>✅ 已設定的家庭（${famList.length}）</b>
+    <div class="fambox">${famList.map(ms => `<div class="fr">${ms.map(s => `<span class="tag fam" style="cursor:default">${esc(s.name)} <small>${esc(s.class_name)}</small><button class="xb" data-un="${esc(s.id)}" title="移出這一家">✕</button></span>`).join('')}<span class="sp"></span>${reply(ms)}</div>`).join('') || '<div class="hint">還沒有</div>'}</div>
+    <div class="hint">綁定時若兄弟姊妹已各自回覆，會合併成一份：大人、小孩各取最多的那筆。</div>
+    <div class="acts"><button class="mini pri" id="mCancel">完成</button></div>`);
+  $('modalIn').classList.add('wide');
+  const done = async () => { await loadAdmin(); openFamily(); };
+  $('mCancel').onclick = () => { $('modalIn').classList.remove('wide'); FAM.q = ''; FAM.pick.clear(); closeModal(); };
+  const q2 = $('fQ2'); q2.oninput = () => { FAM.q = q2.value; openFamily(); const n = $('fQ2'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+  $('modalIn').querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { c.checked ? FAM.pick.add(c.dataset.pk) : FAM.pick.delete(c.dataset.pk); openFamily(); });
+  $('modalIn').querySelectorAll('[data-unpk]').forEach(b => b.onclick = () => { FAM.pick.delete(b.dataset.unpk); openFamily(); });
+  $('fSet').onclick = async () => { const r = await call('xmas_admin_set_family', { p_ids:[...FAM.pick] }); if (r) { FAM.pick.clear(); FAM.q = ''; } await done(); };
+  $('modalIn').querySelectorAll('[data-sg]').forEach(b => b.onclick = async () => { await call('xmas_admin_set_family', { p_ids:sugg[+b.dataset.sg].ms.map(s => s.id) }); await done(); });
+  if ($('fAll')) $('fAll').onclick = async () => {
+    if (!confirm(`把 ${sugg.length} 組同電話的學生都綁成一家？`)) return;
+    for (const g of sugg) await call('xmas_admin_set_family', { p_ids:g.ms.map(s => s.id) });
+    await done(); };
+  $('modalIn').querySelectorAll('[data-un]').forEach(b => b.onclick = async () => {
+    const s = byId(b.dataset.un);
+    if (!confirm(`把 ${s.name} 移出這一家？\n移出後他的回覆會保留目前的數字，必要時請再修改。`)) return;
+    await call('xmas_admin_unset_family', { p_id:s.id }); await done(); });
+}
+
 function downloadCsv() {
-  const rows = [['年級','姓名','安親班','英文班','家長','電話','家長帳號末3碼','狀態','大人','小孩','合計','不克參加原因','回覆時間','來源','聯絡備註']];
+  const rows = [['年級','姓名','安親班','英文班','兄弟姊妹','家長','電話','家長帳號末3碼','狀態','大人','小孩','合計','不克參加原因','回覆時間','來源','聯絡備註']];
+  const anchors = new Set(units(A.data.students).map(u => u.anchor.id));
   for (const s of A.data.students.slice().sort(sortStu)) {
-    const w = isWait(s);
-    rows.push([s.class_name, s.name, s.care_class || '', s.eng_class || '', s.parent_name || '', "'" + fmtPhone(s.phone || ''), "'" + s.code, w ? '還沒回覆' : s.attend ? '參加' : '不參加',
-      w ? '' : s.adults, w ? '' : s.kids, w ? '' : s.adults + s.kids, s.reason || '', w ? '' : fmtDT(s.updated_at),
+    const w = isWait(s), dup = !anchors.has(s.id);
+    rows.push([s.class_name, s.name, s.care_class || '', s.eng_class || '', sibsOf(s).map(x => x.name).join('、'), s.parent_name || '', "'" + fmtPhone(s.phone || ''), "'" + s.code, w ? '還沒回覆' : s.attend ? '參加' : '不參加',
+      w || dup ? '' : s.adults, w || dup ? '' : s.kids, w ? '' : dup ? '（同家已算）' : s.adults + s.kids, s.reason || '', w ? '' : fmtDT(s.updated_at),
       w ? '' : s.source === 'teacher' ? '老師代填' : '家長', s.follow_note || '']);
   }
   for (const dim of Object.keys(DIMS)) {
@@ -963,6 +1060,8 @@ $('bAdd').onclick = async () => {
   await loadAdmin();
 };
 $('rSearch').oninput = renderRoster;
+$('bFamR').onclick = () => openFamily();
+$('rList').addEventListener('click', e => { if (e.target.closest('[data-fam]')) { e.preventDefault(); openFamily(); } });
 $('rList').addEventListener('toggle', e => {
   const d = e.target; if (!d.matches || !d.matches('details.cgroup')) return;
   if (d.open) A.openGroups.add(d.dataset.g); else A.openGroups.delete(d.dataset.g);
@@ -984,7 +1083,7 @@ function renderRoster() {
     if (q && !list.length) return '';
     return `<details class="cgroup" data-g="${esc(dim + ':' + n)}" ${q || names.length <= 3 || A.openGroups.has(dim + ':' + n) ? 'open' : ''}><summary>${esc(n)} <span class="hint" style="margin:0;font-weight:400">${groups[n].length} 位</span><span class="sp"></span>
       <button class="mini" data-addto="${esc(n)}">＋加人</button><button class="mini red" data-delg="${esc(n)}">刪除這組</button></summary>
-      <ul>${list.map(s => `<li><span>${esc(s.name)} <code>${esc(s.code)}</code></span>${dim !== 'class_name' ? `<span class="tag grade">${esc(s.class_name)}</span>` : ''}${dim !== 'care_class' && s.care_class ? `<span class="tag care">${esc(s.care_class)}</span>` : ''}${dim !== 'eng_class' && s.eng_class ? `<span class="tag eng">${esc(s.eng_class)}</span>` : ''}<button data-ed="${esc(s.id)}" title="修改">✎</button><button data-del="${esc(s.id)}" title="刪除">✕</button></li>`).join('')}</ul></details>`;
+      <ul>${list.map(s => `<li><span>${esc(s.name)} <code>${esc(s.code)}</code></span>${dim !== 'class_name' ? `<span class="tag grade">${esc(s.class_name)}</span>` : ''}${dim !== 'care_class' && s.care_class ? `<span class="tag care">${esc(s.care_class)}</span>` : ''}${dim !== 'eng_class' && s.eng_class ? `<span class="tag eng">${esc(s.eng_class)}</span>` : ''}${famTag(s)}<button data-ed="${esc(s.id)}" title="修改">✎</button><button data-del="${esc(s.id)}" title="刪除">✕</button></li>`).join('')}</ul></details>`;
   }).join('');
   $('rList').querySelectorAll('[data-addto]').forEach(b => b.onclick = e => {
     e.preventDefault();
@@ -1180,7 +1279,7 @@ async function call(fn, args) {
     return null;
   }
 }
-function openModal(html) { $('modalIn').innerHTML = html; $('modal').hidden = false; }
+function openModal(html) { $('modalIn').classList.remove('wide'); $('modalIn').innerHTML = html; $('modal').hidden = false; }
 function closeModal() { $('modal').hidden = true; }
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
 function alertMsg(t) { openModal(`<h4>提醒</h4><p>${esc(t)}</p><div class="acts"><button class="mini pri" id="mCancel">好</button></div>`); $('mCancel').onclick = closeModal; }
