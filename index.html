@@ -985,8 +985,6 @@ function openFamily() {
     .map(([ph, ms]) => ({ ph, ms:ms.sort(sortStu) })).sort((a, b) => sortStu(a.ms[0], b.ms[0]));
   const nm = s => `<b>${esc(s.name)}</b><small class="hint" style="margin:0"> ${esc(s.class_name)}</small>`;
   const reply = ms => { const r = ms.find(s => !isWait(s)); return r ? (r.attend ? `<span class="chip y">參加 大${Math.max(...ms.filter(s => s.attend).map(s => s.adults))} 小${Math.max(ms.filter(s => s.attend).length, ...ms.filter(s => s.attend).map(s => s.kids))}</span>` : '<span class="chip n">不參加</span>') : '<span class="chip w">還沒回覆</span>'; };
-  const q = FAM.q.trim();
-  const found = q ? S.filter(s => s.name.includes(q) || (s.phone || '').endsWith(q) || s.code === q).sort(sortStu).slice(0, 30) : [];
   openModal(`<h4>👨‍👩‍👧 設定一家人（兄弟姊妹）</h4>
     <div class="hint" style="margin:0 0 10px">綁成一家後：家長只要填一次，全家一起回覆；統計時大人、小孩只算一次。</div>
     ${sugg.length ? `<b>💡 建議（同一支家長電話）</b> <button class="mini pri" id="fAll">全部綁定（${sugg.length} 組）</button>
@@ -994,9 +992,9 @@ function openFamily() {
     <b>✋ 自己選</b>
     <div class="fambox">
       <input id="fQ2" placeholder="輸入姓名、電話或末3碼搜尋" value="${esc(FAM.q)}" style="width:100%">
-      ${found.map(s => `<label class="pick"><input type="checkbox" data-pk="${esc(s.id)}" ${FAM.pick.has(s.id) ? 'checked' : ''}>${nm(s)}${s.phone ? `<small class="hint" style="margin:0">📞${esc(fmtPhone(s.phone))}</small>` : ''}${s.family_id ? '<small class="hint" style="margin:0">（已有家人）</small>' : ''}</label>`).join('') || (q ? '<div class="hint">找不到</div>' : '')}
-      <div class="fr" style="border-top:1px solid var(--line);margin-top:6px">已選：${[...FAM.pick].map(id => byId(id)).filter(Boolean).map(s => `<span class="tag grade">${esc(s.name)}<button class="xb" data-unpk="${esc(s.id)}">✕</button></span>`).join('') || '<span class="hint" style="margin:0">（勾選 2 位以上）</span>'}
-        <span class="sp"></span><button class="mini pri" id="fSet" ${FAM.pick.size < 2 ? 'disabled' : ''}>設為一家人</button></div>
+      <div id="fRes"></div>
+      <div class="fr" style="border-top:1px solid var(--line);margin-top:6px">已選：<span id="fSel"></span>
+        <span class="sp"></span><button class="mini pri" id="fSet">設為一家人</button></div>
     </div>
     <b>✅ 已設定的家庭（${famList.length}）</b>
     <div class="fambox">${famList.map(ms => `<div class="fr">${ms.map(s => `<span class="tag fam" style="cursor:default">${esc(s.name)} <small>${esc(s.class_name)}</small><button class="xb" data-un="${esc(s.id)}" title="移出這一家">✕</button></span>`).join('')}<span class="sp"></span>${reply(ms)}</div>`).join('') || '<div class="hint">還沒有</div>'}</div>
@@ -1005,9 +1003,21 @@ function openFamily() {
   $('modalIn').classList.add('wide');
   const done = async () => { await loadAdmin(); openFamily(); };
   $('mCancel').onclick = () => { $('modalIn').classList.remove('wide'); FAM.q = ''; FAM.pick.clear(); closeModal(); };
-  const q2 = $('fQ2'); q2.oninput = () => { FAM.q = q2.value; openFamily(); const n = $('fQ2'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
-  $('modalIn').querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { c.checked ? FAM.pick.add(c.dataset.pk) : FAM.pick.delete(c.dataset.pk); openFamily(); });
-  $('modalIn').querySelectorAll('[data-unpk]').forEach(b => b.onclick = () => { FAM.pick.delete(b.dataset.unpk); openFamily(); });
+  const renderSel = () => {
+    $('fSel').innerHTML = [...FAM.pick].map(id => byId(id)).filter(Boolean).map(s => `<span class="tag grade">${esc(s.name)}<button class="xb" data-unpk="${esc(s.id)}">✕</button></span>`).join('') || '<span class="hint" style="margin:0">（勾選 2 位以上）</span>';
+    $('fSet').disabled = FAM.pick.size < 2;
+    $('fSel').querySelectorAll('[data-unpk]').forEach(b => b.onclick = () => { FAM.pick.delete(b.dataset.unpk); renderRes(); renderSel(); });
+  };
+  const renderRes = () => {
+    const q = FAM.q.trim();
+    const found = q ? S.filter(s => s.name.includes(q) || (s.phone || '').endsWith(q) || s.code === q).sort(sortStu).slice(0, 30) : [];
+    $('fRes').innerHTML = found.map(s => `<label class="pick"><input type="checkbox" data-pk="${esc(s.id)}" ${FAM.pick.has(s.id) ? 'checked' : ''}>${nm(s)}${s.phone ? `<small class="hint" style="margin:0">📞${esc(fmtPhone(s.phone))}</small>` : ''}${s.family_id ? `<small class="hint" style="margin:0">（同家：${esc(sibsOf(s).map(x => x.name).join('、'))}）</small>` : ''}</label>`).join('') || (q ? '<div class="hint">找不到</div>' : '');
+    $('fRes').querySelectorAll('[data-pk]').forEach(c => c.onchange = () => { c.checked ? FAM.pick.add(c.dataset.pk) : FAM.pick.delete(c.dataset.pk); renderSel(); });
+  };
+  const q2 = $('fQ2'); let tm;
+  q2.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(tm); tm = setTimeout(() => { FAM.q = q2.value; renderRes(); }, 120); });
+  q2.addEventListener('compositionend', () => { FAM.q = q2.value; renderRes(); });
+  renderRes(); renderSel();
   $('fSet').onclick = async () => { const r = await call('xmas_admin_set_family', { p_ids:[...FAM.pick] }); if (r) { FAM.pick.clear(); FAM.q = ''; } await done(); };
   $('modalIn').querySelectorAll('[data-sg]').forEach(b => b.onclick = async () => { await call('xmas_admin_set_family', { p_ids:sugg[+b.dataset.sg].ms.map(s => s.id) }); await done(); });
   if ($('fAll')) $('fAll').onclick = async () => {
