@@ -200,6 +200,8 @@ tr.tot td{font-weight:700;background:#fbf4e9}
 .ah{display:flex;align-items:center;gap:8px;font-size:18px}.ah .sp{flex:1}
 .anum{font-size:15px;color:var(--muted)}.anum b{color:var(--red);font-size:20px}
 .asub{font-size:14px;color:var(--muted);margin:2px 0 8px}
+.agroup.fg{background:#fff8e6;border-color:var(--gold);grid-column:1/-1}
+.agroup.fg ul{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:22px}
 .agroup ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .agroup li{display:flex;justify-content:space-between;gap:8px;font-size:16px;border-top:1px dashed #f0e4d2;padding-top:4px}
 .fsum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
@@ -887,18 +889,19 @@ function renderAttend() {
   const list = A.data.students.filter(s => !isWait(s) && s.attend).sort(sortStu);
   const us = units(list), nFam = us.filter(u => u.ms.length > 1).length;
   const groups = {};
-  for (const u of us) (groups[gv(u.anchor, dim)] ||= []).push(u);
-  const names = Object.keys(groups).sort((a, b) => sortNames(dim, a, b));
+  const FG = '👨‍👩‍👧 兄弟姊妹';
+  for (const u of us) (groups[u.ms.length > 1 ? FG : gv(u.anchor, dim)] ||= []).push(u);
+  const names = Object.keys(groups).sort((a, b) => (a === FG) - (b === FG) || sortNames(dim, a, b));
   const tot = us.reduce((t, u) => ({ a:t.a + u.adults, k:t.k + u.kids }), { a:0, k:0 });
   box.innerHTML = `<div class="attend">
     <h3 style="margin-top:4px">🎄 參加名單 ${segHtml('attSeg', dim)}<span class="sp"></span>
       <button class="mini" id="bFamA">👨‍👩‍👧 設定一家人</button><button class="mini" id="bAttCsv">⬇ 下載參加名單</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
-    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹合併成一筆，人數只算一次，放在年紀最小的那位' : ''}</div>
+    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹統一放在最後的「兄弟姊妹」組，一家一筆，人數只算一次' : ''}</div>
     ${names.length ? `<div class="agrid">${names.map(n => {
       const g = groups[n], a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
-      return `<div class="agroup"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${cnt} 位・<b>${a + k}</b> 人</span></div>
+      return `<div class="agroup${n === FG ? ' fg' : ''}"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${cnt} 位・<b>${a + k}</b> 人</span></div>
         <div class="asub">大人 ${a}・小孩 ${k}</div>
-        <ul>${g.map(u => `<li><span>${u.ms.length > 1 ? '👨‍👩‍👧 ' : ''}${u.ms.map((s, i) => `<b>${esc(s.name)}</b>${u.ms.length > 1 || dim !== 'class_name' ? `<small class="hint" style="margin:0"> ${esc(s.class_name)}</small>` : ''}`).join('＋')}</span><span class="hint" style="margin:0;white-space:nowrap">大${u.adults} 小${u.kids}</span></li>`).join('')}</ul></div>`;
+        <ul>${g.map(u => `<li><span>${u.ms.map((s, i) => `<span style="white-space:nowrap"><b>${esc(s.name)}</b>${u.ms.length > 1 || dim !== 'class_name' ? `<small class="hint" style="margin:0"> ${esc(s.class_name)}</small>` : ''}</span>`).join('＋')}</span><span class="hint" style="margin:0;white-space:nowrap">大${u.adults} 小${u.kids}</span></li>`).join('')}</ul></div>`;
     }).join('')}</div>` : '<p class="hint">目前還沒有人回覆參加</p>'}
   </div>`;
   $('attSeg').querySelectorAll('button').forEach(b => b.onclick = () => { A.attDim = b.dataset.d; renderAttend(); });
