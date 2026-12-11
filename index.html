@@ -704,7 +704,7 @@ $('bSibling').onclick = () => { $('fName').value = ''; $('fCode').value = P.code
 /* ======================================================
    老師後台
    ====================================================== */
-const A = { pw:'', data:null, tab:'stats', statDim:'class_name', rosterDim:'class_name', fGrade:'', fCare:'', fEng:'', statusFilter:'', q:'', showAttend:false, attDim:'class_name', wGrade:'', wCare:'', wEng:'', wFs:'all', wq:'' };
+const A = { pw:'', data:null, tab:'stats', statDim:'class_name', rosterDim:'class_name', openGroups:new Set(), fGrade:'', fCare:'', fEng:'', statusFilter:'', q:'', showAttend:false, attDim:'class_name', wGrade:'', wCare:'', wEng:'', wFs:'all', wq:'' };
 
 async function initAdmin() {
   const saved = ss.get('xmas_pw');
@@ -732,7 +732,10 @@ async function loadAdmin() {
   }
   $('aLogin').hidden = true; $('aApp').hidden = false;
   $('aTitle').textContent = A.data.settings.title + '｜回條後台';
-  renderAll(); return true;
+  const y = window.scrollY;
+  renderAll();
+  requestAnimationFrame(() => window.scrollTo(0, y));
+  return true;
 }
 function renderAll() { renderStats(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
 
@@ -960,6 +963,10 @@ $('bAdd').onclick = async () => {
   await loadAdmin();
 };
 $('rSearch').oninput = renderRoster;
+$('rList').addEventListener('toggle', e => {
+  const d = e.target; if (!d.matches || !d.matches('details.cgroup')) return;
+  if (d.open) A.openGroups.add(d.dataset.g); else A.openGroups.delete(d.dataset.g);
+}, true);
 function renderRoster() {
   const dim = A.rosterDim, q = $('rSearch').value.trim();
   $('rGrade').innerHTML = GRADES.map(g => `<option ${g === $('rGrade').value ? 'selected' : ''}>${g}</option>`).join('');
@@ -975,7 +982,7 @@ function renderRoster() {
   $('rList').innerHTML = names.map(n => {
     const list = groups[n].filter(s => !q || s.name.includes(q)).sort(sortStu);
     if (q && !list.length) return '';
-    return `<details class="cgroup" ${q || names.length <= 3 ? 'open' : ''}><summary>${esc(n)} <span class="hint" style="margin:0;font-weight:400">${groups[n].length} 位</span><span class="sp"></span>
+    return `<details class="cgroup" data-g="${esc(dim + ':' + n)}" ${q || names.length <= 3 || A.openGroups.has(dim + ':' + n) ? 'open' : ''}><summary>${esc(n)} <span class="hint" style="margin:0;font-weight:400">${groups[n].length} 位</span><span class="sp"></span>
       <button class="mini" data-addto="${esc(n)}">＋加人</button><button class="mini red" data-delg="${esc(n)}">刪除這組</button></summary>
       <ul>${list.map(s => `<li><span>${esc(s.name)} <code>${esc(s.code)}</code></span>${dim !== 'class_name' ? `<span class="tag grade">${esc(s.class_name)}</span>` : ''}${dim !== 'care_class' && s.care_class ? `<span class="tag care">${esc(s.care_class)}</span>` : ''}${dim !== 'eng_class' && s.eng_class ? `<span class="tag eng">${esc(s.eng_class)}</span>` : ''}<button data-ed="${esc(s.id)}" title="修改">✎</button><button data-del="${esc(s.id)}" title="刪除">✕</button></li>`).join('')}</ul></details>`;
   }).join('');
