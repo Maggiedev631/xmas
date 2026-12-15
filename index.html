@@ -916,21 +916,9 @@ function renderAttend() {
   };
 }
 
-/* ---------- 參加名單列印（A4 剛好一頁寬） ---------- */
-function attendPrint(groups, names, dim, tot, nStu) {
-  const title = A.data.settings.title, dl = DIMS[dim].label;
-  const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
-  const uniq = (ms, f) => [...new Set(ms.map(f).filter(Boolean))].join('、');
-  const body = names.map((n, gi) => {
-    const g = groups[n], isF = n.includes('兄弟姊妹');
-    const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
-    return `<table class="${g.length <= 18 ? 'keep' : ''}"><colgroup><col style="width:7%"><col style="width:25%"><col style="width:19%"><col style="width:14%"><col style="width:12%"><col style="width:7.6%"><col style="width:7.6%"><col style="width:7.8%"></colgroup>
-      <thead><tr class="gh"><th colspan="8" style="background:${isF ? '#B8860B' : PAL[gi % PAL.length]}">${esc(n)}<span>${cnt} 位學生・出席 ${a + k} 人（大人 ${a}・小孩 ${k}）</span></th></tr>
-      <tr class="ch"><th>報到</th><th>姓名</th><th>年級</th><th>安親班</th><th>英文班</th><th>大人</th><th>小孩</th><th>合計</th></tr></thead>
-      <tbody>${g.map(u => `<tr><td class="ck">☐</td><td class="nm">${u.ms.map(s => esc(s.name)).join('＋')}</td><td class="gr">${u.ms.map(s => esc(s.class_name)).join('＋')}</td>
-        <td>${esc(uniq(u.ms, s => s.care_class))}</td><td>${esc(uniq(u.ms, s => s.eng_class))}</td><td>${u.adults}</td><td>${u.kids}</td><td class="tt">${u.adults + u.kids}</td></tr>`).join('')}</tbody></table>`;
-  }).join('');
-  const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(title)}_參加名單_依${esc(dl)}</title><style>
+/* ---------- 列印共用 ---------- */
+function printDoc(docTitle, h1, sum, body) {
+  const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(docTitle)}</title><style>
     @page{size:A4 portrait;margin:10mm 10mm 12mm}
     *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{margin:0;font-family:"Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",sans-serif;color:#2b1d14}
@@ -949,8 +937,9 @@ function attendPrint(groups, names, dim, tot, nStu) {
     td.ck{font-size:14pt;color:#8a7a6a;padding:0}
     td.tt{font-weight:700;color:#B3202A}
     tbody tr:nth-child(even) td{background:#fcf8f2}
-  </style></head><body><h1>🎄 ${esc(title)}　參加名單（依${esc(dl)}）</h1>
-    <p class="sum">共 ${nStu} 位學生參加・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹合併一列，人數只算一次</p>${body}</body></html>`;
+      td.ph{white-space:nowrap;font-size:11pt}
+    td.nt{text-align:left;font-size:10pt;color:#5a4636}
+  </style></head><body><h1>${h1}</h1><p class="sum">${sum}</p>${body}</body></html>`;
   let f = $('printFrame');
   if (f) f.remove();
   f = document.createElement('iframe'); f.id = 'printFrame';
@@ -958,7 +947,24 @@ function attendPrint(groups, names, dim, tot, nStu) {
   document.body.appendChild(f);
   const d = f.contentWindow.document; d.open(); d.write(html); d.close();
   setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 300);
-  window.__attendHtml = html;
+  window.__printHtml = html;
+}
+
+/* ---------- 參加名單列印（A4 剛好一頁寬） ---------- */
+function attendPrint(groups, names, dim, tot, nStu) {
+  const title = A.data.settings.title, dl = DIMS[dim].label;
+  const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
+  const uniq = (ms, f) => [...new Set(ms.map(f).filter(Boolean))].join('、');
+  const body = names.map((n, gi) => {
+    const g = groups[n], isF = n.includes('兄弟姊妹');
+    const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
+    return `<table class="${g.length <= 18 ? 'keep' : ''}"><colgroup><col style="width:7%"><col style="width:25%"><col style="width:19%"><col style="width:14%"><col style="width:12%"><col style="width:7.6%"><col style="width:7.6%"><col style="width:7.8%"></colgroup>
+      <thead><tr class="gh"><th colspan="8" style="background:${isF ? '#B8860B' : PAL[gi % PAL.length]}">${esc(n)}<span>${cnt} 位學生・出席 ${a + k} 人（大人 ${a}・小孩 ${k}）</span></th></tr>
+      <tr class="ch"><th>報到</th><th>姓名</th><th>年級</th><th>安親班</th><th>英文班</th><th>大人</th><th>小孩</th><th>合計</th></tr></thead>
+      <tbody>${g.map(u => `<tr><td class="ck">☐</td><td class="nm">${u.ms.map(s => esc(s.name)).join('＋')}</td><td class="gr">${u.ms.map(s => esc(s.class_name)).join('＋')}</td>
+        <td>${esc(uniq(u.ms, s => s.care_class))}</td><td>${esc(uniq(u.ms, s => s.eng_class))}</td><td>${u.adults}</td><td>${u.kids}</td><td class="tt">${u.adults + u.kids}</td></tr>`).join('')}</tbody></table>`;
+  }).join('');
+  printDoc(`${title}_參加名單_依${dl}`, `🎄 ${esc(title)}　參加名單（依${esc(dl)}）`, `共 ${nStu} 位學生參加・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹合併一列，人數只算一次`, body);
 }
 
 /* ---------- 參加名單 Excel（分組排版） ---------- */
@@ -1254,13 +1260,15 @@ function renderFollow() {
     ${Object.entries(FS).map(([k, v]) => `<button class="fchip ${A.wFs === k ? 'on' : ''}" data-fs="${k}"><span class="chip ${v.c}">${v.l}</span> <b>${cnt[k] || 0}</b></button>`).join('')}</div>
     <div class="filters" style="margin:6px 0 16px">${sel('wGrade', 'class_name', 'wGrade')}${sel('wCare', 'care_class', 'wCare')}${sel('wEng', 'eng_class', 'wEng')}
       <input id="wq" placeholder="搜尋學生、家長、電話" value="${esc(A.wq)}"><span style="flex:1"></span>
-      <button class="mini" id="bFollowCsv">⬇ 下載未回覆名單</button></div>
+      列印分組 ${segHtml('wSeg', A.wDim || 'class_name')}<button class="mini pri" id="bFollowPdf">🖨 列印／存成 PDF</button><button class="mini" id="bFollowCsv">⬇ CSV</button></div>
     <div id="fList"></div>`;
   $('tFollow').innerHTML = h;
   $('tFollow').querySelectorAll('.fchip').forEach(b => b.onclick = () => { A.wFs = b.dataset.fs; renderFollow(); });
   for (const k of ['wGrade','wCare','wEng']) $(k).onchange = e => { A[k] = e.target.value; renderFollowList(); };
   $('wq').oninput = e => { A.wq = e.target.value; renderFollowList(); };
   $('bFollowCsv').onclick = downloadFollowCsv;
+  $('wSeg').querySelectorAll('button').forEach(b => b.onclick = () => { A.wDim = b.dataset.d; $('wSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('bFollowPdf').onclick = followPrint;
   renderFollowList();
 }
 function followCard(s) {
@@ -1293,6 +1301,28 @@ function renderFollowList() {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
     card.querySelector('[data-reply]').onclick = () => editReply(s.id);
   });
+}
+function followPrint() {
+  const dim = A.wDim || 'class_name', dl = DIMS[dim].label, title = A.data.settings.title;
+  const list = followList(), us = units(list), FG = '👨‍👩‍👧 兄弟姊妹';
+  const groups = {};
+  for (const u of us) (groups[u.ms.length > 1 ? FG : gv(u.anchor, dim)] ||= []).push(u);
+  const names = Object.keys(groups).sort((a, b) => (a === FG) - (b === FG) || sortNames(dim, a, b));
+  const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
+  const uniq = (ms, f) => [...new Set(ms.map(f).filter(Boolean))].join('、');
+  const body = names.map((n, gi) => {
+    const g = groups[n], cnt = g.reduce((t, u) => t + u.ms.length, 0);
+    return `<table class="${g.length <= 18 ? 'keep' : ''}"><colgroup><col style="width:7%"><col style="width:19%"><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:14%"><col style="width:16%"></colgroup>
+      <thead><tr class="gh"><th colspan="8" style="background:${n === FG ? '#B8860B' : PAL[gi % PAL.length]}">${esc(n)}<span>還沒回覆 ${cnt} 位（要打 ${g.length} 通電話）</span></th></tr>
+      <tr class="ch"><th>已聯絡</th><th>姓名</th><th>年級</th><th>安親班</th><th>英文班</th><th>家長</th><th>電話</th><th>狀態／備註</th></tr></thead>
+      <tbody>${g.map(u => { const s = u.anchor, f = u.ms.map(x => x.follow_status).find(Boolean), nt = uniq(u.ms, x => x.follow_note);
+        return `<tr><td class="ck">☐</td><td class="nm">${u.ms.map(x => esc(x.name)).join('＋')}</td><td class="gr">${u.ms.map(x => esc(x.class_name)).join('＋')}</td>
+        <td>${esc(uniq(u.ms, x => x.care_class))}</td><td>${esc(uniq(u.ms, x => x.eng_class))}</td><td>${esc(uniq(u.ms, x => x.parent_name))}</td>
+        <td class="ph">${esc(uniq(u.ms, x => fmtPhone(x.phone || ''))) || '—'}</td><td class="nt">${f ? esc((FS[f] || FS['']).l) + (nt ? '：' : '') : ''}${esc(nt)}</td></tr>`; }).join('')}</tbody></table>`;
+  }).join('');
+  const calls = us.length;
+  printDoc(`${title}_未回覆名單_依${dl}`, `📞 ${esc(title)}　未回覆名單（依${esc(dl)}）`,
+    `還沒回覆 <b>${list.length}</b> 位學生・共 <b>${calls}</b> 通電話（兄弟姊妹合併一列）　列印時間 ${esc(fmtDT(new Date().toISOString()))}`, body || '<p>全部都回覆了 🎉</p>');
 }
 function downloadFollowCsv() {
   const rows = [['年級','姓名','安親班','英文班','家長','電話','聯絡狀態','備註','上次紀錄']];
