@@ -904,7 +904,7 @@ function renderAttend() {
   const tot = us.reduce((t, u) => ({ a:t.a + u.adults, k:t.k + u.kids }), { a:0, k:0 });
   box.innerHTML = `<div class="attend">
     <h3 style="margin-top:4px">🎄 參加名單 ${segHtml('attSeg', dim)}<span class="sp"></span>
-      <button class="mini" id="bFamA">👨‍👩‍👧 設定一家人</button><button class="mini pri" id="bAttPdf">🖨 列印／存成 PDF</button><button class="mini" id="bAttCsv">⬇ Excel</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
+      <button class="mini" id="bFamA">👨‍👩‍👧 設定一家人</button><button class="mini pri" id="bBoss">📋 給老闆的人數表</button><button class="mini pri" id="bAttPdf">🖨 列印／存成 PDF</button><button class="mini" id="bAttCsv">⬇ Excel</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
     <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹各自在自己的年級，全家人數只算在年紀最小的那位' : ''}</div>
     ${names.length ? `<div class="agrid">${names.map(n => {
       const g = groups[n], { a, k } = gSum(g);
@@ -917,6 +917,7 @@ function renderAttend() {
   $('bAttClose').onclick = () => { A.showAttend = false; renderStats(); };
   $('bFamA').onclick = () => openFamily();
   $('bAttPdf').onclick = () => attendPrint(groups, names, dim, tot, list.length);
+  $('bBoss').onclick = bossPrint;
   $('bAttCsv').onclick = async () => {
     const b = $('bAttCsv'), t = b.textContent; b.disabled = true; b.textContent = '產生中…';
     try { await attendXlsx(us, groups, names, dim, tot, list.length); }
@@ -929,7 +930,7 @@ function renderAttend() {
 function printDoc(docTitle, h1, sum, body) {
   // Safari 列印不會每頁重複表頭 → 把長的組切成小段，每段都有組名和欄位標題
   const tmp = document.createElement('div'); tmp.innerHTML = body;
-  tmp.querySelectorAll('table').forEach(t => {
+  tmp.querySelectorAll('table:not(.boss)').forEach(t => {
     const rows = [...t.tBodies[0].rows], MAX = 15, parts = [[]];
     let w = 0;
     for (const r of rows) {
@@ -939,7 +940,7 @@ function printDoc(docTitle, h1, sum, body) {
     }
     const frag = document.createDocumentFragment();
     parts.forEach((ch, i) => {
-      const c = t.cloneNode(false); c.className = 'keep';
+      const c = t.cloneNode(false); c.classList.add('keep');
       c.appendChild(t.querySelector('colgroup').cloneNode(true));
       const th = t.tHead.cloneNode(true);
       if (i) { const g = th.querySelector('.gh th'); g.firstChild.nodeValue += `（續 ${i + 1}/${parts.length}）`; }
@@ -970,6 +971,10 @@ function printDoc(docTitle, h1, sum, body) {
     td.tt{font-weight:700;color:#B3202A}
     tbody tr:nth-child(even) td{background:#fcf8f2}
       td.ph{white-space:nowrap;font-size:11pt}
+    table.boss{font-size:12.5pt}
+    table.boss td{padding:2.4mm 1.5mm}
+    table.boss td.nl{text-align:left;font-size:10pt;color:#4a3a2e;line-height:1.5}
+    table.boss tr.tot td{background:#f4ece0!important;font-weight:700;border-top:2px solid #B3202A}
     td.nm .fn{font-weight:400;font-size:8.5pt;color:#9a5b00;margin-top:.6mm;line-height:1.25}
     td.sm{color:#a89888;font-size:10pt}
     td.nt{text-align:left;font-size:10pt;color:#5a4636}
@@ -985,6 +990,22 @@ function printDoc(docTitle, h1, sum, body) {
 }
 
 /* ---------- 參加名單列印（A4 剛好一頁寬） ---------- */
+function bossPrint() {
+  const title = A.data.settings.title, S = A.data.students;
+  const list = S.filter(s => !isWait(s) && s.attend);
+  const { groups } = rowGroups(list, 'class_name');
+  const cs = classStats('class_name').filter(c => c.yes);
+  const T = cs.reduce((t, c) => ({ y:t.y + c.yes, a:t.a + c.adults, k:t.k + c.kids }), { y:0, a:0, k:0 });
+  const rep = S.filter(s => !isWait(s)).length, no = S.filter(s => !isWait(s) && !s.attend).length;
+  const body = `<table class="boss"><colgroup><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:9%"><col style="width:12%"><col style="width:46%"></colgroup>
+    <thead><tr class="gh"><th colspan="6" style="background:#B3202A">各年級參加人數<span>${esc(fmtDT(new Date().toISOString()))} 統計</span></th></tr>
+    <tr class="ch"><th>年級</th><th>參加學生</th><th>大人</th><th>小孩</th><th>出席人數</th><th>學生名單</th></tr></thead>
+    <tbody>${cs.map(c => `<tr><td class="nm">${esc(c.name)}</td><td>${c.yes}</td><td>${c.adults}</td><td>${c.kids}</td><td class="tt">${c.adults + c.kids}</td>
+      <td class="nl">${(groups[c.name] || []).map(r => esc(r.s.name)).join('、')}</td></tr>`).join('')}
+    <tr class="tot"><td class="nm">合計</td><td>${T.y}</td><td>${T.a}</td><td>${T.k}</td><td class="tt">${T.a + T.k}</td><td class="nl">已回覆 ${rep} / ${S.length} 位（參加 ${T.y}・不克參加 ${no}・還沒回覆 ${S.length - rep}）</td></tr></tbody></table>`;
+  printDoc(`${title}_各年級參加人數`, `🎄 ${esc(title)}　參加人數統計`,
+    `${esc(A.data.settings.event_date || '')} ${esc(A.data.settings.event_time || '')}　${esc(A.data.settings.place || '')}　｜　預計出席 <b style="font-size:13pt;color:#B3202A">${T.a + T.k}</b> 人（大人 ${T.a}・小孩 ${T.k}）`, body);
+}
 function attendPrint(groups, names, dim, tot, nStu) {
   const title = A.data.settings.title, dl = DIMS[dim].label;
   const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
