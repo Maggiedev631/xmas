@@ -882,26 +882,35 @@ function renderStats() {
   renderDetail();
 }
 
+/* 兄弟姊妹各自放在自己的組；人數只算在年紀最小的那位（first） */
+function rowGroups(list, dim) {
+  const us = units(list), groups = {};
+  for (const u of us) for (const s of u.ms) (groups[gv(s, dim)] ||= []).push({ s, u, first: s === u.anchor });
+  for (const k in groups) groups[k].sort((a, b) => sortStu(a.s, b.s));
+  return { us, groups, names: Object.keys(groups).sort((a, b) => sortNames(dim, a, b)) };
+}
+const gSum = g => g.reduce((t, r) => r.first ? { a:t.a + r.u.adults, k:t.k + r.u.kids } : t, { a:0, k:0 });
+const famNote = (r, withCount = true) => {
+  if (r.u.ms.length < 2) return '';
+  const o = r.u.ms.filter(x => x !== r.s).map(x => `${x.name}(${x.class_name})`).join('、');
+  return withCount && r.first ? `👨‍👩‍👧 同家：${o}　★全家人數算這位` : `👨‍👩‍👧 同家：${o}`;
+};
 function renderAttend() {
   const box = $('attendBox'); if (!box) return;
   if (!A.showAttend) { box.innerHTML = ''; return; }
   const dim = A.attDim;
   const list = A.data.students.filter(s => !isWait(s) && s.attend).sort(sortStu);
-  const us = units(list), nFam = us.filter(u => u.ms.length > 1).length;
-  const groups = {};
-  const FG = '👨‍👩‍👧 兄弟姊妹';
-  for (const u of us) (groups[u.ms.length > 1 ? FG : gv(u.anchor, dim)] ||= []).push(u);
-  const names = Object.keys(groups).sort((a, b) => (a === FG) - (b === FG) || sortNames(dim, a, b));
+  const { us, groups, names } = rowGroups(list, dim), nFam = us.filter(u => u.ms.length > 1).length;
   const tot = us.reduce((t, u) => ({ a:t.a + u.adults, k:t.k + u.kids }), { a:0, k:0 });
   box.innerHTML = `<div class="attend">
     <h3 style="margin-top:4px">🎄 參加名單 ${segHtml('attSeg', dim)}<span class="sp"></span>
       <button class="mini" id="bFamA">👨‍👩‍👧 設定一家人</button><button class="mini pri" id="bAttPdf">🖨 列印／存成 PDF</button><button class="mini" id="bAttCsv">⬇ Excel</button><button class="mini" id="bAttClose">收起 ✕</button></h3>
-    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹統一放在最後的「兄弟姊妹」組，一家一筆，人數只算一次' : ''}</div>
+    <div class="hint" style="margin:0 0 12px">共 <b>${list.length}</b> 位學生參加${nFam ? `（其中 ${nFam} 組兄弟姊妹）` : ''}・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）${nFam ? '<br>👨‍👩‍👧 兄弟姊妹各自在自己的年級，全家人數只算在年紀最小的那位' : ''}</div>
     ${names.length ? `<div class="agrid">${names.map(n => {
-      const g = groups[n], a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
-      return `<div class="agroup${n === FG ? ' fg' : ''}"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${cnt} 位・<b>${a + k}</b> 人</span></div>
+      const g = groups[n], { a, k } = gSum(g);
+      return `<div class="agroup"><div class="ah"><b>${esc(n)}</b><span class="sp"></span><span class="anum">${g.length} 位・<b>${a + k}</b> 人</span></div>
         <div class="asub">大人 ${a}・小孩 ${k}</div>
-        <ul>${g.map(u => `<li><span>${u.ms.map((s, i) => `<span style="white-space:nowrap"><b>${esc(s.name)}</b>${u.ms.length > 1 || dim !== 'class_name' ? `<small class="hint" style="margin:0"> ${esc(s.class_name)}</small>` : ''}</span>`).join('＋')}</span><span class="hint" style="margin:0;white-space:nowrap">大${u.adults} 小${u.kids}</span></li>`).join('')}</ul></div>`;
+        <ul>${g.map(r => `<li><span><b>${esc(r.s.name)}</b>${dim !== 'class_name' ? `<small class="hint" style="margin:0"> ${esc(r.s.class_name)}</small>` : ''}${r.u.ms.length > 1 ? `<br><small style="color:#9a5b00">${esc(famNote(r, false))}</small>` : ''}</span><span class="hint" style="margin:0;white-space:nowrap">${r.first ? `大${r.u.adults} 小${r.u.kids}` : `算在${esc(r.u.anchor.name)}`}</span></li>`).join('')}</ul></div>`;
     }).join('')}</div>` : '<p class="hint">目前還沒有人回覆參加</p>'}
   </div>`;
   $('attSeg').querySelectorAll('button').forEach(b => b.onclick = () => { A.attDim = b.dataset.d; renderAttend(); });
@@ -921,10 +930,10 @@ function printDoc(docTitle, h1, sum, body) {
   // Safari 列印不會每頁重複表頭 → 把長的組切成小段，每段都有組名和欄位標題
   const tmp = document.createElement('div'); tmp.innerHTML = body;
   tmp.querySelectorAll('table').forEach(t => {
-    const rows = [...t.tBodies[0].rows], MAX = 27, parts = [[]];
+    const rows = [...t.tBodies[0].rows], MAX = 15, parts = [[]];
     let w = 0;
     for (const r of rows) {
-      const n = (r.querySelector('.nm')?.textContent.split('＋').length) || 1, rw = 1 + (n - 1) * .7;
+      const rw = r.querySelector('.fn') ? 1.75 : 1;
       if (w + rw > MAX && parts[parts.length - 1].length) { parts.push([]); w = 0; }
       parts[parts.length - 1].push(r); w += rw;
     }
@@ -961,6 +970,8 @@ function printDoc(docTitle, h1, sum, body) {
     td.tt{font-weight:700;color:#B3202A}
     tbody tr:nth-child(even) td{background:#fcf8f2}
       td.ph{white-space:nowrap;font-size:11pt}
+    td.nm .fn{font-weight:400;font-size:8.5pt;color:#9a5b00;margin-top:.6mm;line-height:1.25}
+    td.sm{color:#a89888;font-size:10pt}
     td.nt{text-align:left;font-size:10pt;color:#5a4636}
   </style></head><body><h1>${h1}</h1><p class="sum">${sum}</p>${body}</body></html>`;
   let f = $('printFrame');
@@ -977,17 +988,15 @@ function printDoc(docTitle, h1, sum, body) {
 function attendPrint(groups, names, dim, tot, nStu) {
   const title = A.data.settings.title, dl = DIMS[dim].label;
   const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
-  const uniq = (ms, f) => [...new Set(ms.map(f).filter(Boolean))].join('、');
   const body = names.map((n, gi) => {
-    const g = groups[n], isF = n.includes('兄弟姊妹');
-    const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
-    return `<table class="${g.length <= 18 ? 'keep' : ''}"><colgroup><col style="width:7%"><col style="width:25%"><col style="width:19%"><col style="width:14%"><col style="width:12%"><col style="width:7.6%"><col style="width:7.6%"><col style="width:7.8%"></colgroup>
-      <thead><tr class="gh"><th colspan="8" style="background:${isF ? '#B8860B' : PAL[gi % PAL.length]}">${esc(n)}<span>${cnt} 位學生・出席 ${a + k} 人（大人 ${a}・小孩 ${k}）</span></th></tr>
+    const g = groups[n], { a, k } = gSum(g);
+    return `<table><colgroup><col style="width:7%"><col style="width:33%"><col style="width:12%"><col style="width:13%"><col style="width:11%"><col style="width:7.6%"><col style="width:7.6%"><col style="width:8.8%"></colgroup>
+      <thead><tr class="gh"><th colspan="8" style="background:${PAL[gi % PAL.length]}">${esc(n)}<span>${g.length} 位學生・出席 ${a + k} 人（大人 ${a}・小孩 ${k}）</span></th></tr>
       <tr class="ch"><th>報到</th><th>姓名</th><th>年級</th><th>安親班</th><th>英文班</th><th>大人</th><th>小孩</th><th>合計</th></tr></thead>
-      <tbody>${g.map(u => `<tr><td class="ck">☐</td><td class="nm">${u.ms.map(s => esc(s.name)).join('＋')}</td><td class="gr">${u.ms.map(s => esc(s.class_name)).join('＋')}</td>
-        <td>${esc(uniq(u.ms, s => s.care_class))}</td><td>${esc(uniq(u.ms, s => s.eng_class))}</td><td>${u.adults}</td><td>${u.kids}</td><td class="tt">${u.adults + u.kids}</td></tr>`).join('')}</tbody></table>`;
+      <tbody>${g.map(r => `<tr><td class="ck">☐</td><td class="nm">${esc(r.s.name)}${r.u.ms.length > 1 ? `<div class="fn">${esc(famNote(r))}</div>` : ''}</td><td class="gr">${esc(r.s.class_name)}</td>
+        <td>${esc(r.s.care_class || '')}</td><td>${esc(r.s.eng_class || '')}</td>${r.first ? `<td>${r.u.adults}</td><td>${r.u.kids}</td><td class="tt">${r.u.adults + r.u.kids}</td>` : '<td class="sm">—</td><td class="sm">—</td><td class="sm">同家</td>'}</tr>`).join('')}</tbody></table>`;
   }).join('');
-  printDoc(`${title}_參加名單_依${dl}`, `🎄 ${esc(title)}　參加名單（依${esc(dl)}）`, `共 ${nStu} 位學生參加・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹合併一列，人數只算一次`, body);
+  printDoc(`${title}_參加名單_依${dl}`, `🎄 ${esc(title)}　參加名單（依${esc(dl)}）`, `共 ${nStu} 位學生參加・出席 <b>${tot.a + tot.k}</b> 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹各在自己的組，全家人數只算在年紀最小的那位`, body);
 }
 
 /* ---------- 參加名單 Excel（分組排版） ---------- */
@@ -1005,21 +1014,20 @@ async function attendXlsx(us, groups, names, dim, tot, nStu) {
   const merge = (r, txt, font, f, h) => { ws.mergeCells(r, 1, r, COLS.length); const c = ws.getCell(r, 1); c.value = txt; c.font = { name:FONT, ...font }; if (f) c.fill = fill(f); c.alignment = { vertical:'middle', horizontal:'left', indent:1 }; ws.getRow(r).height = h; };
   let r = 1;
   merge(r++, `🎄 ${title}　參加名單（依${dl}）`, { size:18, bold:true, color:{ argb:'FFB3202A' } }, null, 32);
-  merge(r++, `共 ${nStu} 位學生參加・出席 ${tot.a + tot.k} 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹合併一筆，人數只算一次`, { size:11, color:{ argb:'FF7A6A5A' } }, null, 20);
+  merge(r++, `共 ${nStu} 位學生參加・出席 ${tot.a + tot.k} 人（大人 ${tot.a}・小孩 ${tot.k}）　兄弟姊妹各在自己的組，全家人數只算在年紀最小的那位`, { size:11, color:{ argb:'FF7A6A5A' } }, null, 20);
   r++;
   names.forEach((n, gi) => {
-    const g = groups[n], isF = n.includes('兄弟姊妹');
-    const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0), cnt = g.reduce((t, u) => t + u.ms.length, 0);
-    const col = isF ? 'B8860B' : PAL[gi % PAL.length];
+    const g = groups[n], { a, k } = gSum(g), cnt = g.length;
+    const col = PAL[gi % PAL.length];
     merge(r++, `${n}　　${cnt} 位學生・出席 ${a + k} 人（大人 ${a}・小孩 ${k}）`, { size:14, bold:true, color:{ argb:'FFFFFFFF' } }, col, 26);
     const hr = ws.getRow(r++); hr.values = COLS.map(c => c[0]); hr.height = 20;
     hr.eachCell(c => { c.font = { name:FONT, bold:true, size:11, color:{ argb:'FF5A4636' } }; c.fill = fill('F6EEE2'); c.border = border; c.alignment = { vertical:'middle', horizontal:'center' }; });
-    g.forEach((u, ui) => {
-      const ms = u.ms, uniq = f => [...new Set(ms.map(f).filter(Boolean))].join('、');
+    g.forEach((rw, ui) => {
+      const s = rw.s, u = rw.u, fam = u.ms.length > 1;
       const row = ws.getRow(r++);
-      row.values = ['☐', ms.map(s => s.name).join('＋'), ms.map(s => s.class_name).join('＋'), uniq(s => s.care_class), uniq(s => s.eng_class),
-        u.adults, u.kids, u.adults + u.kids, uniq(s => s.parent_name), uniq(s => fmtPhone(s.phone || ''))];
-      row.height = ms.length > 1 ? 22 * Math.ceil(ms.length / 2) : 22;
+      row.values = ['☐', fam ? `${s.name}\n${famNote(rw)}` : s.name, s.class_name, s.care_class || '', s.eng_class || '',
+        rw.first ? u.adults : '—', rw.first ? u.kids : '—', rw.first ? u.adults + u.kids : '同家', s.parent_name || '', fmtPhone(s.phone || '')];
+      row.height = fam ? 40 : 22;
       row.eachCell({ includeEmpty:true }, (c, ci) => {
         c.font = { name:FONT, size:12, bold:ci === 2, color:{ argb: ci === 8 ? 'FFB3202A' : 'FF3A2A1E' } };
         c.border = border; c.alignment = { vertical:'middle', horizontal: ci === 2 || ci === 3 ? 'left' : 'center', wrapText:true, indent: ci === 2 ? 1 : 0 };
@@ -1036,8 +1044,8 @@ async function attendXlsx(us, groups, names, dim, tot, nStu) {
   const sh = st.getRow(3); sh.values = [dl, '參加學生', '大人', '小孩', '出席合計'];
   sh.eachCell(c => { c.font = { name:FONT, bold:true, color:{ argb:'FFFFFFFF' } }; c.fill = fill('B3202A'); c.border = border; c.alignment = { horizontal:'center' }; });
   let sr = 4;
-  for (const n of names) { const g = groups[n]; const a = g.reduce((t, u) => t + u.adults, 0), k = g.reduce((t, u) => t + u.kids, 0);
-    const row = st.getRow(sr++); row.values = [n, g.reduce((t, u) => t + u.ms.length, 0), a, k, a + k];
+  for (const n of names) { const g = groups[n], { a, k } = gSum(g);
+    const row = st.getRow(sr++); row.values = [n, g.length, a, k, a + k];
     row.eachCell(c => { c.font = { name:FONT, size:12 }; c.border = border; c.alignment = { horizontal: c.col === 1 ? 'left' : 'center' }; }); }
   const trow = st.getRow(sr); trow.values = ['合計', nStu, tot.a, tot.k, tot.a + tot.k];
   trow.eachCell(c => { c.font = { name:FONT, size:12, bold:true }; c.fill = fill('F6EEE2'); c.border = border; c.alignment = { horizontal: c.col === 1 ? 'left' : 'center' }; });
@@ -1327,25 +1335,20 @@ function renderFollowList() {
 }
 function followPrint() {
   const dim = A.wDim || 'class_name', dl = DIMS[dim].label, title = A.data.settings.title;
-  const list = followList(), us = units(list), FG = '👨‍👩‍👧 兄弟姊妹';
-  const groups = {};
-  for (const u of us) (groups[u.ms.length > 1 ? FG : gv(u.anchor, dim)] ||= []).push(u);
-  const names = Object.keys(groups).sort((a, b) => (a === FG) - (b === FG) || sortNames(dim, a, b));
+  const list = followList(), { us, groups, names } = rowGroups(list, dim);
   const PAL = ['#C0392B','#E67E22','#C9A227','#27AE60','#16A085','#2E86C1','#8E44AD','#D35490','#6D4C41','#546E7A'];
-  const uniq = (ms, f) => [...new Set(ms.map(f).filter(Boolean))].join('、');
   const body = names.map((n, gi) => {
-    const g = groups[n], cnt = g.reduce((t, u) => t + u.ms.length, 0);
-    return `<table class="${g.length <= 18 ? 'keep' : ''}"><colgroup><col style="width:7%"><col style="width:19%"><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:14%"><col style="width:16%"></colgroup>
-      <thead><tr class="gh"><th colspan="8" style="background:${n === FG ? '#B8860B' : PAL[gi % PAL.length]}">${esc(n)}<span>還沒回覆 ${cnt} 位（要打 ${g.length} 通電話）</span></th></tr>
+    const g = groups[n];
+    return `<table><colgroup><col style="width:7%"><col style="width:24%"><col style="width:10%"><col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:14%"><col style="width:14%"></colgroup>
+      <thead><tr class="gh"><th colspan="8" style="background:${PAL[gi % PAL.length]}">${esc(n)}<span>還沒回覆 ${g.length} 位</span></th></tr>
       <tr class="ch"><th>已聯絡</th><th>姓名</th><th>年級</th><th>安親班</th><th>英文班</th><th>家長</th><th>電話</th><th>狀態／備註</th></tr></thead>
-      <tbody>${g.map(u => { const s = u.anchor, f = u.ms.map(x => x.follow_status).find(Boolean), nt = uniq(u.ms, x => x.follow_note);
-        return `<tr><td class="ck">☐</td><td class="nm">${u.ms.map(x => esc(x.name)).join('＋')}</td><td class="gr">${u.ms.map(x => esc(x.class_name)).join('＋')}</td>
-        <td>${esc(uniq(u.ms, x => x.care_class))}</td><td>${esc(uniq(u.ms, x => x.eng_class))}</td><td>${esc(uniq(u.ms, x => x.parent_name))}</td>
-        <td class="ph">${esc(uniq(u.ms, x => fmtPhone(x.phone || ''))) || '—'}</td><td class="nt">${f ? esc((FS[f] || FS['']).l) + (nt ? '：' : '') : ''}${esc(nt)}</td></tr>`; }).join('')}</tbody></table>`;
+      <tbody>${g.map(r => { const s = r.s, f = s.follow_status, nt = s.follow_note || '';
+        return `<tr><td class="ck">☐</td><td class="nm">${esc(s.name)}${r.u.ms.length > 1 ? `<div class="fn">${esc(famNote(r, false))}・打一通即可</div>` : ''}</td><td class="gr">${esc(s.class_name)}</td>
+        <td>${esc(s.care_class || '')}</td><td>${esc(s.eng_class || '')}</td><td>${esc(s.parent_name || '')}</td>
+        <td class="ph">${esc(fmtPhone(s.phone || '')) || '—'}</td><td class="nt">${f ? esc((FS[f] || FS['']).l) + (nt ? '：' : '') : ''}${esc(nt)}</td></tr>`; }).join('')}</tbody></table>`;
   }).join('');
-  const calls = us.length;
   printDoc(`${title}_未回覆名單_依${dl}`, `📞 ${esc(title)}　未回覆名單（依${esc(dl)}）`,
-    `還沒回覆 <b>${list.length}</b> 位學生・共 <b>${calls}</b> 通電話（兄弟姊妹合併一列）　列印時間 ${esc(fmtDT(new Date().toISOString()))}`, body || '<p>全部都回覆了 🎉</p>');
+    `還沒回覆 <b>${list.length}</b> 位學生・共 <b>${us.length}</b> 個家庭要聯絡（兄弟姊妹打一通即可）　列印時間 ${esc(fmtDT(new Date().toISOString()))}`, body || '<p>全部都回覆了 🎉</p>');
 }
 function downloadFollowCsv() {
   const rows = [['年級','姓名','安親班','英文班','家長','電話','聯絡狀態','備註','上次紀錄']];
