@@ -239,6 +239,37 @@ details.cgroup>summary .sp{flex:1}
 .modal{position:fixed;inset:0;background:rgba(40,20,10,.45);display:grid;place-items:center;z-index:40;padding:16px}
 .modal .in{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:460px;font-size:17px;max-height:calc(100vh - 32px);overflow:auto}
 .modal .in.wide{max-width:720px}
+.ci-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+.ci-big{font-size:40px;font-weight:800;color:#1e7b4a;line-height:1}
+.ci-big small{font-size:20px;color:var(--muted);font-weight:600}
+.ci-bar{flex:1;min-width:200px;height:16px;background:#efe5d8;border-radius:99px;overflow:hidden}
+.ci-bar i{display:block;height:100%;background:linear-gradient(90deg,#3fbf7f,#1e7b4a);border-radius:99px;transition:width .3s}
+.ci-search{width:100%;font-size:24px!important;padding:14px 18px!important;border-radius:16px!important;border:2.5px solid var(--gold)!important;margin-bottom:12px}
+.ci-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ci-chip{border:2px solid var(--line);background:#fff;border-radius:99px;padding:8px 16px;font-size:17px;font-weight:700;cursor:pointer;color:var(--ink)}
+.ci-chip small{font-weight:600;color:var(--muted);margin-left:4px}
+.ci-chip.on{background:var(--red);border-color:var(--red);color:#fff}.ci-chip.on small{color:#ffe3e3}
+.ci-chip.done{border-color:#3fbf7f}
+.ci-opts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;font-size:15px}
+.ci-opts .seg button{font-size:15px}
+.ci-gh{font-size:20px;font-weight:800;margin:18px 0 8px;display:flex;align-items:center;gap:10px}
+.ci-gh small{font-size:15px;color:var(--muted);font-weight:600}
+.ci-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.ci-card{position:relative;border:2.5px solid var(--line);background:#fff;border-radius:16px;padding:14px 14px 12px;cursor:pointer;user-select:none;-webkit-user-select:none;text-align:left;font:inherit;color:inherit;transition:transform .08s}
+.ci-card:active{transform:scale(.97)}
+.ci-card .nm{font-size:26px;font-weight:800;letter-spacing:1px;display:block}
+.ci-card .gr{font-size:14px;color:var(--muted);font-weight:600}
+.ci-card .st{position:absolute;top:10px;right:12px;font-size:22px;color:#cbbfae}
+.ci-card.ok{background:#e7f7ee;border-color:#3fbf7f}
+.ci-card.ok .st{color:#1e7b4a}
+.ci-card.ok .nm{color:#1e5c3a}
+.ci-card .tm{font-size:13px;color:#1e7b4a;font-weight:700}
+.ci-card.nr{border-style:dashed}
+.ci-fam{display:block;margin-top:6px;font-size:13px;color:#9a5b00}
+.ci-famb{margin-top:6px;border:0;background:#fff1cc;color:#7a4a00;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:700;cursor:pointer;width:100%}
+.ci-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1e3a2a;color:#fff;padding:12px 18px;border-radius:14px;font-size:17px;z-index:60;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.ci-toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}.ci-toast button{white-space:nowrap;border:0;background:#fff;color:#1e3a2a;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;cursor:pointer}
+@media (max-width:600px){.ci-grid{grid-template-columns:repeat(2,1fr)}.ci-card .nm{font-size:22px}.ci-big{font-size:32px}}
 .tag.fam{background:#fff1cc;color:#9a5b00;cursor:pointer}
 .fambox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 14px;font-size:15px}
 .fambox .fr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px dashed #f0e4d2}
@@ -422,6 +453,7 @@ details.cgroup>summary .sp{flex:1}
     </div>
     <div class="tabs">
       <button class="tab on" data-t="stats">📊 統計</button>
+      <button class="tab" data-t="checkin">✅ 當天報到</button>
       <button class="tab" data-t="follow">📞 未回覆追蹤</button>
       <button class="tab" data-t="roster">👧 學生名單</button>
       <button class="tab" data-t="settings">⚙️ 活動設定</button>
@@ -429,6 +461,8 @@ details.cgroup>summary .sp{flex:1}
     </div>
 
     <section class="panel" id="tStats"></section>
+
+    <section class="panel" id="tCheckin" hidden></section>
 
     <section class="panel" id="tFollow" hidden></section>
 
@@ -579,6 +613,11 @@ const mock = (() => {
         if (!n || c.length !== 3 || !a.p_class.trim()) return { ok:false, reason:'format' };
         if (students.some(s => s.id !== a.p_id && keyOf(s.name) === keyOf(n) && s.code === c)) return { ok:false, reason:'duplicate' };
         Object.assign(students.find(s => s.id === a.p_id), { class_name:a.p_class.trim(), name:n, code:c, care_class:(a.p_care || '').trim(), eng_class:(a.p_eng || '').trim(), phone:(a.p_phone || '').replace(/\D/g, ''), parent_name:(a.p_parent || '').trim() }); return { ok:true }; }
+      case 'xmas_admin_checkin': admin(a.p_pw);
+        students.filter(s => a.p_ids.includes(s.id)).forEach(s => s.checkin_at = a.p_on ? (s.checkin_at || now()) : null);
+        return { ok:true };
+      case 'xmas_admin_checkins': admin(a.p_pw);
+        return Object.fromEntries(students.filter(s => s.checkin_at).map(s => [s.id, s.checkin_at]));
       case 'xmas_admin_set_follow': admin(a.p_pw);
         Object.assign(students.find(s => s.id === a.p_id), { follow_status:a.p_status || '', follow_note:(a.p_note || '').slice(0, 500), follow_at:new Date().toISOString() }); return { ok:true };
       case 'xmas_admin_delete_many': admin(a.p_pw);
@@ -766,17 +805,19 @@ async function loadAdmin() {
   }
   $('aLogin').hidden = true; $('aApp').hidden = false;
   $('aTitle').textContent = A.data.settings.title + '｜回條後台';
+  if (location.hash === '#checkin' && !A.ciRouted) { A.ciRouted = true; setTimeout(() => document.querySelector('.tab[data-t=checkin]').click()); }
   const y = window.scrollY;
   renderAll();
   requestAnimationFrame(() => window.scrollTo(0, y));
   return true;
 }
-function renderAll() { renderStats(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
+function renderAll() { renderStats(); renderCheckin(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   A.tab = t.dataset.t;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  ['stats','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
+  ['stats','checkin','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
+  if (A.stale) { A.stale = false; renderAll(); }
 });
 
 const GRADES = ['一年級','二年級','三年級','四年級','五年級','六年級','國一','國二','國三','高中','未分年級'];
@@ -924,6 +965,93 @@ function renderAttend() {
     catch (e) { alertMsg('下載失敗，請再試一次：' + e.message); }
     finally { b.disabled = false; b.textContent = t; }
   };
+}
+
+/* ---------- 當天報到 ---------- */
+const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null };
+const ciPool = () => A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at);
+function renderCheckin() {
+  const box = $('tCheckin'); if (!box || !A.data) return;
+  const pool = ciPool(), done = pool.filter(s => s.checkin_at).length;
+  const byG = {}; for (const s of pool) { const g = gv(s, 'class_name'); (byG[g] ||= { n:0, d:0 }); byG[g].n++; if (s.checkin_at) byG[g].d++; }
+  const gs = Object.keys(byG).sort((a, b) => sortNames('class_name', a, b));
+  box.innerHTML = `
+    <div class="ci-top"><div class="ci-big">${done}<small> / ${pool.length} 位已報到</small></div>
+      <div class="ci-bar"><i style="width:${pool.length ? done / pool.length * 100 : 0}%"></i></div></div>
+    <input class="ci-search" id="ciQ" placeholder="🔍 輸入小朋友名字…" value="${esc(CI.q)}" autocomplete="off">
+    <div class="ci-chips"><button class="ci-chip ${CI.g ? '' : 'on'}" data-g="">全部<small>${done}/${pool.length}</small></button>
+      ${gs.map(g => `<button class="ci-chip ${CI.g === g ? 'on' : ''} ${byG[g].d === byG[g].n ? 'done' : ''}" data-g="${esc(g)}">${esc(g)}<small>${byG[g].d}/${byG[g].n}</small></button>`).join('')}</div>
+    <div class="ci-opts">
+      <div class="seg" id="ciSt"><button data-v="all" class="${CI.st === 'all' ? 'on' : ''}">全部</button><button data-v="no" class="${CI.st === 'no' ? 'on' : ''}">還沒到</button><button data-v="yes" class="${CI.st === 'yes' ? 'on' : ''}">已報到</button></div>
+      <div class="seg" id="ciShow"><button data-v="att" class="${CI.show === 'att' ? 'on' : ''}">回覆參加的</button><button data-v="all" class="${CI.show === 'all' ? 'on' : ''}">全部學生（臨時來的）</button></div>
+      <span class="hint" style="margin:0">點名字就報到，再點一次取消</span>
+    </div>
+    <div id="ciList"></div>`;
+  const q = $('ciQ'); let tm;
+  q.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(tm); tm = setTimeout(() => { CI.q = q.value; renderCiList(); }, 100); });
+  q.addEventListener('compositionend', () => { CI.q = q.value; renderCiList(); });
+  box.querySelectorAll('.ci-chip').forEach(b => b.onclick = () => { CI.g = b.dataset.g; renderCheckin(); });
+  $('ciSt').querySelectorAll('button').forEach(b => b.onclick = () => { CI.st = b.dataset.v; renderCheckin(); });
+  $('ciShow').querySelectorAll('button').forEach(b => b.onclick = () => { CI.show = b.dataset.v; renderCheckin(); });
+  renderCiList();
+  ciPoll();
+}
+function renderCiList() {
+  const q = CI.q.trim();
+  let list = ciPool().filter(s => (!q || s.name.includes(q)) && (q || !CI.g || gv(s, 'class_name') === CI.g)
+    && (CI.st === 'all' || (CI.st === 'yes') === !!s.checkin_at)).sort(sortStu);
+  const groups = {}; for (const s of list) (groups[gv(s, 'class_name')] ||= []).push(s);
+  const names = Object.keys(groups).sort((a, b) => sortNames('class_name', a, b));
+  const card = s => { const sb = sibsOf(s), left = sb.filter(x => !x.checkin_at), nr = isWait(s) || !s.attend;
+    return `<div class="ci-card ${s.checkin_at ? 'ok' : ''} ${nr && !s.checkin_at ? 'nr' : ''}" data-ci="${esc(s.id)}" role="button" tabindex="0">
+      <span class="st">${s.checkin_at ? '✔' : '○'}</span><span class="nm">${esc(s.name)}</span>
+      <span class="gr">${esc(s.class_name)}${nr ? '・沒回覆參加' : ''}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}
+      ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : '')).join('、'))}</span>` : ''}
+      ${s.checkin_at && left.length ? `<button class="ci-famb" data-fam="${esc(s.id)}">＋同家 ${esc(left.map(x => x.name).join('、'))} 一起報到</button>` : ''}
+    </div>`; };
+  $('ciList').innerHTML = list.length ? names.map(n => { const g = groups[n];
+      return `<div class="ci-gh">${esc(n)}<small>${g.filter(s => s.checkin_at).length} / ${g.length}</small></div><div class="ci-grid">${g.map(card).join('')}</div>`; }).join('')
+    : `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : ''}` : '這裡沒有人 🎉'}</p>`;
+  $('ciList').querySelectorAll('[data-ci]').forEach(c => c.onclick = e => {
+    if (e.target.closest('[data-fam]')) return;
+    const s = A.data.students.find(x => x.id === c.dataset.ci);
+    if (s.checkin_at && !confirm(`取消 ${s.name} 的報到？`)) return;
+    ciSet([s], !s.checkin_at);
+  });
+  $('ciList').querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
+    const s = A.data.students.find(x => x.id === b.dataset.fam); ciSet(sibsOf(s).filter(x => !x.checkin_at), true);
+  });
+}
+const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+async function ciSet(ss, on) {
+  if (!ss.length) return;
+  const old = ss.map(s => s.checkin_at), t = new Date().toISOString();
+  ss.forEach(s => s.checkin_at = on ? (s.checkin_at || t) : null);
+  A.stale = true; renderCheckin();
+  if (on) ciToast(`✔ ${ss.map(s => s.name).join('、')} 報到了`, ss);
+  try { await rpc('xmas_admin_checkin', { p_pw:A.pw, p_ids:ss.map(s => s.id), p_on:on }); }
+  catch (e) { ss.forEach((s, i) => s.checkin_at = old[i]); renderCheckin(); alertMsg('沒有存到，請再點一次：' + e.message); }
+}
+function ciToast(msg, ss) {
+  document.querySelector('.ci-toast')?.remove(); clearTimeout(CI.toastT);
+  const d = document.createElement('div'); d.className = 'ci-toast';
+  d.innerHTML = `<span>${esc(msg)}</span><button>復原</button>`;
+  d.querySelector('button').onclick = () => { d.remove(); ciSet(ss, false); };
+  document.body.appendChild(d); CI.toastT = setTimeout(() => d.remove(), 3500);
+  const q = $('ciQ'); if (q && CI.q) { q.value = ''; CI.q = ''; renderCiList(); q.focus(); }
+}
+function ciPoll() {
+  if (CI.timer) return;
+  CI.timer = setInterval(async () => {
+    if (A.tab !== 'checkin' || document.hidden || !A.pw) return;
+    try {
+      const m = await rpc('xmas_admin_checkins', { p_pw:A.pw }) || {};
+      let ch = false;
+      for (const s of A.data.students) { const v = m[s.id] || null; if ((v || null) !== (s.checkin_at || null) && !(v && s.checkin_at)) { s.checkin_at = v; ch = true; } }
+      if (ch && document.activeElement?.id !== 'ciQ') { A.stale = true; renderCheckin(); }
+      else if (ch) { A.stale = true; renderCiList(); }
+    } catch (e) {}
+  }, 8000);
 }
 
 /* ---------- 列印共用 ---------- */
@@ -1474,7 +1602,7 @@ function alertMsg(t) { openModal(`<h4>提醒</h4><p>${esc(t)}</p><div class="act
 /* ---------- 路由 ---------- */
 let parentInited = false, adminInited = false;
 function route() {
-  const isAdmin = location.hash === '#admin';
+  const isAdmin = location.hash === '#admin' || location.hash === '#checkin';
   $('parentView').hidden = isAdmin; $('adminView').hidden = !isAdmin;
   if (isAdmin && !adminInited) { adminInited = true; initAdmin(); }
   if (!isAdmin && !parentInited) { parentInited = true; initParent(); }
