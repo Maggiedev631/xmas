@@ -969,8 +969,7 @@ function renderAttend() {
 
 /* ---------- 當天報到 ---------- */
 const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null };
-const CI_SKIP = new Set(['國一','國二','國三','高中']);
-const ciPool = () => A.data.students.filter(s => !CI_SKIP.has(s.class_name) && (CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at));
+const ciPool = () => A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at);
 function renderCheckin() {
   const box = $('tCheckin'); if (!box || !A.data) return;
   const pool = ciPool(), done = pool.filter(s => s.checkin_at).length;
