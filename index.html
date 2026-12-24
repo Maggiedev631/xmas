@@ -251,6 +251,9 @@ details.cgroup>summary .sp{flex:1}
 .ci-staffall{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:-4px 0 16px}
 .ci-staffall div{border-left:5px solid var(--gc,#b8a690);background:#fffaf2;border-radius:10px;padding:8px 12px;font-size:16px}
 .ci-staffall b{display:block;font-size:14px;color:var(--gc,#7a6a5a)}
+.me-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.me-b{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font-size:18px;font-weight:800;cursor:pointer;color:var(--ink)}
+.me-b:active{background:#fff1cc}
 .g-top{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;margin-bottom:14px}
 .g-sum{position:relative;overflow:hidden;border:2.5px solid var(--line);background:#fff;border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .g-sum b{display:block;font-size:20px}.g-sum span{font-size:24px;font-weight:800;color:#1e7b4a}
@@ -872,6 +875,7 @@ async function loadAdmin() {
   document.querySelectorAll('.tab').forEach(t => t.hidden = staff && !['checkin','gear'].includes(t.dataset.t));
   if (staff && !['checkin','gear'].includes(A.tab)) setTimeout(() => document.querySelector('.tab[data-t=checkin]').click());
   $('bLogout').hidden = !!A.team;
+  if (A.team && !me() && !A.meAsked) { A.meAsked = true; setTimeout(() => pickMe()); }
   if (location.hash === '#checkin' && !A.ciRouted) { A.ciRouted = true; setTimeout(() => document.querySelector('.tab[data-t=checkin]').click()); }
   const y = window.scrollY;
   renderAll();
@@ -1147,11 +1151,16 @@ function ciPoll() {
 const GS = [['go','🚚 去程'],['setup','🔧 架設好'],['back','📦 回程']];
 const GR = { stage:'', only:false, timer:null, edit:false };
 const me = () => { try { return localStorage.getItem('xmas_me') || ''; } catch (e) { return ''; } };
-function askMe(force) {
-  let n = me();
-  if (!n || force) { n = (prompt('請輸入你的名字（打勾時會記錄是誰點的）', n) || '').trim(); if (n) try { localStorage.setItem('xmas_me', n); } catch (e) {} }
-  return n;
+const STAFF_NAMES = [...new Set([...Object.values(STAFF), ...STAFF_ROLES.map(r => r[1])].join('、').split('、').map(s => s.trim()).filter(Boolean))];
+function pickMe(then) {
+  openModal(`<h4>👋 你是哪位老師？</h4><div class="hint" style="margin:0 0 12px">點一下自己的名字就好，這台裝置之後會記住</div>
+    <div class="me-grid">${STAFF_NAMES.map(n => `<button class="me-b" data-me="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><input id="meOther" placeholder="不在上面？輸入名字" style="flex:1"><button class="mini pri" id="meOk">確定</button></div>`);
+  const set = n => { n = n.trim(); if (!n) return; try { localStorage.setItem('xmas_me', n); } catch (e) {} closeModal(); renderGear(); then && then(n); };
+  $('modalIn').querySelectorAll('[data-me]').forEach(b => b.onclick = () => set(b.dataset.me));
+  $('meOk').onclick = () => set($('meOther').value);
 }
+function askMe(force, then) { const n = me(); if (n && !force) return n; pickMe(then); return ''; }
 function renderGear() {
   const box = $('tGear'); if (!box || !A.data) return;
   const G = A.data.gear;
@@ -1178,11 +1187,11 @@ function renderGear() {
     ${GR.edit ? '<button class="pbtn sec" id="gAddSec" style="margin-top:14px">＋ 新增一個分類</button>' : ''}`;
   box.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { GR.stage = b.dataset.gs; renderGear(); });
   $('gOnly').querySelectorAll('button').forEach(b => b.onclick = () => { GR.only = b.dataset.v === '1'; renderGear(); });
-  $('gMe').onclick = e => { e.preventDefault(); askMe(true); renderGear(); };
+  $('gMe').onclick = e => { e.preventDefault(); askMe(true); };
   $('gEdit').onclick = () => { GR.edit = !GR.edit; renderGear(); };
   box.querySelectorAll('[data-gm]').forEach(b => b.onclick = async () => {
     const g = G.find(x => x.id === +b.dataset.gm), k = b.dataset.st, on = !g[k + '_at'];
-    const who = askMe(); if (!who) return;
+    const gid = g.id; const who = askMe(false, () => $('tGear').querySelector(`[data-gm="${gid}"][data-st="${k}"]`)?.click()); if (!who) return;
     if (!on && !confirm(`取消「${g.name}」的${GS.find(x => x[0] === k)[1].slice(2)}？`)) return;
     const old = [g[k + '_at'], g[k + '_by']];
     g[k + '_at'] = on ? new Date().toISOString() : null; g[k + '_by'] = on ? who : null; renderGear();
