@@ -239,6 +239,12 @@ details.cgroup>summary .sp{flex:1}
 .modal{position:fixed;inset:0;background:rgba(40,20,10,.45);display:grid;place-items:center;z-index:40;padding:16px}
 .modal .in{background:#fff;border-radius:18px;padding:26px;width:100%;max-width:460px;font-size:17px;max-height:calc(100vh - 32px);overflow:auto}
 .modal .in.wide{max-width:720px}
+.ci-gtabs{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;margin-bottom:16px}
+.ci-gtabs button{border:3px solid var(--gc);background:#fff;color:var(--gc);border-radius:16px;padding:12px 10px;font-size:28px;font-weight:900;cursor:pointer;line-height:1.1}
+.ci-gtabs button small{display:block;font-size:15px;font-weight:700;opacity:.85;margin-top:2px}
+.ci-gtabs button.on{background:var(--gc);color:#fff}
+.ci-gtabs button[data-grp=""]{font-size:18px;padding:12px 18px}
+.ci-no{display:inline-block;color:#fff;font-weight:800;font-size:14px;border-radius:8px;padding:1px 8px;margin-bottom:4px}
 .ci-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
 .ci-big{font-size:40px;font-weight:800;color:#1e7b4a;line-height:1}
 .ci-big small{font-size:20px;color:var(--muted);font-weight:600}
@@ -968,50 +974,68 @@ function renderAttend() {
 }
 
 /* ---------- 當天報到 ---------- */
-const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null };
-const ciPool = () => A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at);
+const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null, grp:(() => { try { return localStorage.getItem('xmas_ci_grp') || ''; } catch (e) { return ''; } })() };
+const GRPS = { A:'#C0392B', B:'#1E8449', C:'#2471A3' };
+const hasGrp = () => A.data.students.some(s => s.grp);
+const ciPool = () => CI.grp && hasGrp() ? A.data.students.filter(s => s.grp === CI.grp)
+  : A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at || s.grp);
 function renderCheckin() {
   const box = $('tCheckin'); if (!box || !A.data) return;
+  const G = hasGrp(); if (!G) CI.grp = '';
   const pool = ciPool(), done = pool.filter(s => s.checkin_at).length;
   const byG = {}; for (const s of pool) { const g = gv(s, 'class_name'); (byG[g] ||= { n:0, d:0 }); byG[g].n++; if (s.checkin_at) byG[g].d++; }
   const gs = Object.keys(byG).sort((a, b) => sortNames('class_name', a, b));
+  const gc = k => { const l = A.data.students.filter(s => s.grp === k); return `${l.filter(s => s.checkin_at).length}/${l.length}`; };
   box.innerHTML = `
-    <div class="ci-top"><div class="ci-big">${done}<small> / ${pool.length} 位已報到</small></div>
-      <div class="ci-bar"><i style="width:${pool.length ? done / pool.length * 100 : 0}%"></i></div></div>
+    ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<small>${gc(k)}</small></button>`).join('')}
+      <button data-grp="" class="${CI.grp ? '' : 'on'}" style="--gc:#6d4c41">全部</button></div>` : ''}
+    <div class="ci-top"><div class="ci-big" ${CI.grp ? `style="color:${GRPS[CI.grp]}"` : ''}>${CI.grp ? CI.grp + '組 ' : ''}${done}<small> / ${pool.length} 位已報到</small></div>
+      <div class="ci-bar"><i style="width:${pool.length ? done / pool.length * 100 : 0}%;${CI.grp ? `background:${GRPS[CI.grp]}` : ''}"></i></div></div>
     <input class="ci-search" id="ciQ" placeholder="🔍 輸入小朋友名字…" value="${esc(CI.q)}" autocomplete="off">
-    <div class="ci-chips"><button class="ci-chip ${CI.g ? '' : 'on'}" data-g="">全部<small>${done}/${pool.length}</small></button>
+    <div class="ci-chips"><button class="ci-chip ${CI.g ? '' : 'on'}" data-g="">全部年級<small>${done}/${pool.length}</small></button>
       ${gs.map(g => `<button class="ci-chip ${CI.g === g ? 'on' : ''} ${byG[g].d === byG[g].n ? 'done' : ''}" data-g="${esc(g)}">${esc(g)}<small>${byG[g].d}/${byG[g].n}</small></button>`).join('')}</div>
     <div class="ci-opts">
       <div class="seg" id="ciSt"><button data-v="all" class="${CI.st === 'all' ? 'on' : ''}">全部</button><button data-v="no" class="${CI.st === 'no' ? 'on' : ''}">還沒到</button><button data-v="yes" class="${CI.st === 'yes' ? 'on' : ''}">已報到</button></div>
-      <div class="seg" id="ciShow"><button data-v="att" class="${CI.show === 'att' ? 'on' : ''}">回覆參加的</button><button data-v="all" class="${CI.show === 'all' ? 'on' : ''}">全部學生（臨時來的）</button></div>
+      ${CI.grp ? '' : `<div class="seg" id="ciShow"><button data-v="att" class="${CI.show === 'att' ? 'on' : ''}">名單上的</button><button data-v="all" class="${CI.show === 'all' ? 'on' : ''}">全部學生（臨時來的）</button></div>`}
       <span class="hint" style="margin:0">點名字就報到，再點一次取消</span>
     </div>
     <div id="ciList"></div>`;
   const q = $('ciQ'); let tm;
   q.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(tm); tm = setTimeout(() => { CI.q = q.value; renderCiList(); }, 100); });
   q.addEventListener('compositionend', () => { CI.q = q.value; renderCiList(); });
+  box.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => { CI.grp = b.dataset.grp; CI.g = ''; try { localStorage.setItem('xmas_ci_grp', CI.grp); } catch (e) {} renderCheckin(); });
   box.querySelectorAll('.ci-chip').forEach(b => b.onclick = () => { CI.g = b.dataset.g; renderCheckin(); });
   $('ciSt').querySelectorAll('button').forEach(b => b.onclick = () => { CI.st = b.dataset.v; renderCheckin(); });
-  $('ciShow').querySelectorAll('button').forEach(b => b.onclick = () => { CI.show = b.dataset.v; renderCheckin(); });
+  if ($('ciShow')) $('ciShow').querySelectorAll('button').forEach(b => b.onclick = () => { CI.show = b.dataset.v; renderCheckin(); });
   renderCiList();
   ciPoll();
 }
 function renderCiList() {
-  const q = CI.q.trim();
-  let list = ciPool().filter(s => (!q || s.name.includes(q)) && (q || !CI.g || gv(s, 'class_name') === CI.g)
-    && (CI.st === 'all' || (CI.st === 'yes') === !!s.checkin_at)).sort(sortStu);
-  const groups = {}; for (const s of list) (groups[gv(s, 'class_name')] ||= []).push(s);
-  const names = Object.keys(groups).sort((a, b) => sortNames('class_name', a, b));
-  const card = s => { const sb = sibsOf(s), left = sb.filter(x => !x.checkin_at), nr = isWait(s) || !s.attend;
+  const q = CI.q.trim(), inGrp = !!CI.grp;
+  const stOk = s => CI.st === 'all' || (CI.st === 'yes') === !!s.checkin_at;
+  const list = ciPool().filter(s => (!q || s.name.includes(q)) && (q || !CI.g || gv(s, 'class_name') === CI.g) && stOk(s))
+    .sort(inGrp ? (a, b) => (a.grp_no || 999) - (b.grp_no || 999) : sortStu);
+  const other = inGrp && q ? A.data.students.filter(s => s.grp !== CI.grp && s.name.includes(q)).sort(sortStu) : [];
+  const sibsIn = s => sibsOf(s).filter(x => !inGrp || x.grp === s.grp);
+  const card = (s, showGrp) => { const sb = sibsIn(s), left = sb.filter(x => !x.checkin_at), nr = !s.grp && (isWait(s) || !s.attend);
+    const info = inGrp || showGrp ? [s.class_name, s.care_class, s.eng_class].filter(Boolean).join('・') : s.class_name + (nr ? '・沒回覆參加' : '');
     return `<div class="ci-card ${s.checkin_at ? 'ok' : ''} ${nr && !s.checkin_at ? 'nr' : ''}" data-ci="${esc(s.id)}" role="button" tabindex="0">
-      <span class="st">${s.checkin_at ? '✔' : '○'}</span><span class="nm">${esc(s.name)}</span>
-      <span class="gr">${esc(s.class_name)}${nr ? '・沒回覆參加' : ''}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}
-      ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : '')).join('、'))}</span>` : ''}
-      ${s.checkin_at && left.length ? `<button class="ci-famb" data-fam="${esc(s.id)}">＋同家 ${esc(left.map(x => x.name).join('、'))} 一起報到</button>` : ''}
+      <span class="st">${s.checkin_at ? '✔' : '○'}</span>
+      ${s.grp && (inGrp || showGrp) ? `<span class="ci-no" style="background:${GRPS[s.grp] || '#888'}">${showGrp || !inGrp ? s.grp + '組 ' : ''}${s.grp_no || ''}</span>` : ''}
+      <span class="nm">${esc(s.name)}</span>
+      <span class="gr">${esc(info)}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}
+      ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${inGrp ? '同組：' : ''}${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : '')).join('、'))}</span>` : ''}
+      ${s.checkin_at && left.length ? `<button class="ci-famb" data-fam="${esc(s.id)}">＋${esc(left.map(x => x.name).join('、'))} 一起報到</button>` : ''}
     </div>`; };
-  $('ciList').innerHTML = list.length ? names.map(n => { const g = groups[n];
-      return `<div class="ci-gh">${esc(n)}<small>${g.filter(s => s.checkin_at).length} / ${g.length}</small></div><div class="ci-grid">${g.map(card).join('')}</div>`; }).join('')
-    : `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : ''}` : '這裡沒有人 🎉'}</p>`;
+  let html = '';
+  if (inGrp) html = list.length ? `<div class="ci-grid">${list.map(s => card(s)).join('')}</div>` : '';
+  else {
+    const groups = {}; for (const s of list) (groups[gv(s, 'class_name')] ||= []).push(s);
+    html = Object.keys(groups).sort((a, b) => sortNames('class_name', a, b)).map(n => { const g = groups[n];
+      return `<div class="ci-gh">${esc(n)}<small>${g.filter(s => s.checkin_at).length} / ${g.length}</small></div><div class="ci-grid">${g.map(s => card(s, true)).join('')}</div>`; }).join('');
+  }
+  if (other.length) html += `<div class="ci-gh">在其他組找到<small>點了一樣可以報到</small></div><div class="ci-grid">${other.map(s => card(s, true)).join('')}</div>`;
+  $('ciList').innerHTML = html || `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${!inGrp && CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : inGrp ? '，可以切到「全部」再找' : ''}` : '這裡沒有人 🎉'}</p>`;
   $('ciList').querySelectorAll('[data-ci]').forEach(c => c.onclick = e => {
     if (e.target.closest('[data-fam]')) return;
     const s = A.data.students.find(x => x.id === c.dataset.ci);
@@ -1019,7 +1043,7 @@ function renderCiList() {
     ciSet([s], !s.checkin_at);
   });
   $('ciList').querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
-    const s = A.data.students.find(x => x.id === b.dataset.fam); ciSet(sibsOf(s).filter(x => !x.checkin_at), true);
+    const s = A.data.students.find(x => x.id === b.dataset.fam); ciSet(sibsIn(s).filter(x => !x.checkin_at), true);
   });
 }
 const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
