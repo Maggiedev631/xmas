@@ -264,6 +264,24 @@ html,body{max-width:100%;overflow-x:hidden}
 @media (max-width:600px){.modal:has(.in.big){padding:0;align-items:stretch}.modal .in.big{padding:26px 16px 20px;max-height:100vh;min-height:100vh;border-radius:0}.me-b{font-size:24px!important;padding:22px 6px!important}}
 .me-h{font-size:32px!important;margin:0 0 6px}
 .me-sub{font-size:17px;color:var(--muted);margin-bottom:18px}
+.aw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.aw-card{border:2.5px solid var(--line);border-left:8px solid var(--rc);background:#fff;border-radius:16px;padding:12px 14px}
+.aw-card.pl{background:#f3f9ff}.aw-card.got{background:#eefaf3;border-color:#9fdcbc;border-left-color:var(--rc)}
+.aw-card.awtbd{box-shadow:0 0 0 3px #ffe58a inset}
+.aw-h{display:flex;align-items:center;gap:8px}
+.aw-rk{display:inline-block;background:var(--rc);color:#fff;font-weight:800;border-radius:8px;padding:2px 10px;font-size:15px}
+.aw-note{background:#ffe3ea;color:#b3204a;border-radius:6px;padding:1px 6px;font-size:13px;font-weight:700}
+.aw-sc{font-size:22px;font-weight:900;color:var(--rc)}.aw-sc small{font-size:13px;margin-left:2px}
+.aw-nm{font-size:28px;font-weight:900;margin-top:6px;line-height:1.2}.aw-nm small{font-size:18px;color:var(--muted);font-weight:700}
+.aw-in{font-size:15px;color:var(--muted);font-weight:600;margin-top:2px}
+.aw-tb{display:inline-block;margin-left:6px;background:#fff1a8;color:#7a5a00;border-radius:6px;padding:0 6px;font-size:13px}
+.aw-tr{font-size:15px;margin:6px 0 10px;color:#5a4636}
+.aw-bs{display:flex;gap:8px}
+.aw-b{flex:1;border:2.5px solid #e0d4c4;background:#fbf7f1;color:#6a5a4a;border-radius:12px;padding:10px 6px;font-size:18px;font-weight:800;cursor:pointer;line-height:1.2}
+.aw-b small{display:block;font-size:12px;font-weight:600;margin-top:2px}
+.aw-b.ok{background:#3fbf7f;border-color:#2f9e66;color:#fff}
+.aw-cf{border-left:8px solid var(--rc);background:#fffaf2;border-radius:12px;padding:14px 16px}
+@media (max-width:600px){.aw-grid{grid-template-columns:1fr}}
 .me-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
 .me-b{border:2.5px solid var(--line);background:#fff;border-radius:16px;padding:22px 8px;font-size:26px;font-weight:800;cursor:pointer;color:var(--ink)}
 .me-b.last{background:#fff8e6}
@@ -511,6 +529,7 @@ html,body{max-width:100%;overflow-x:hidden}
       <button class="tab on" data-t="stats">📊 統計</button>
       <button class="tab" data-t="checkin">✅ 當天報到</button>
       <button class="tab" data-t="gear">📦 器材清點</button>
+      <button class="tab" data-t="award">🏆 獎盃領取</button>
       <button class="tab" data-t="log">📜 更動紀錄</button>
       <button class="tab" data-t="follow">📞 未回覆追蹤</button>
       <button class="tab" data-t="roster">👧 學生名單</button>
@@ -523,6 +542,8 @@ html,body{max-width:100%;overflow-x:hidden}
     <section class="panel" id="tCheckin" hidden></section>
 
     <section class="panel" id="tGear" hidden></section>
+
+    <section class="panel" id="tAward" hidden></section>
 
     <section class="panel" id="tLog" hidden></section>
 
@@ -626,7 +647,7 @@ const mock = (() => {
   [['五年級','王小明','168','茄茂班','H5(A)'],['五年級','陳小美','532','Cherry班','H5'],['五年級','林大寶','907','',''],['三年級','張家豪','221','依庭班','H3'],
    ['一年級','李安安','310','育惠班','K1(A)'],['一年級','黃小樂','455','Cherry班',''],['二年級','吳宥宥','618','Vicky班','H2(B)'],['國一','蔡依依','720','','H7(A)'],['未分年級','許書恩','808','','H1']]
    .forEach(r => add(...r));
-  add('四年級','吳秉宜','017','Cherry班','H4','0980210017'); add('五年級','吳秉峯','017','Cherry班','H5','0980210017');
+  add('四年級','王大同','017','Cherry班','H4','0900000017'); add('五年級','王小同','017','Cherry班','H5','0900000017');
   students[9].family_id = students[10].family_id = 'f1'; students[0].phone = students[3].phone = '0911222333';
   const fam = s => students.filter(x => x.id === s.id || (s.family_id && x.family_id === s.family_id));
   const now = () => new Date().toISOString();
@@ -637,6 +658,8 @@ const mock = (() => {
   const admin = p => { if (p !== pw) throw new Error('unauthorized'); };
   const staff = p => { if (p !== pw && p !== 'demoteam') throw new Error('unauthorized'); };
   const zones = ['Truss後方','音控台','燈光控制處','櫃檯','司令台'];
+  const awards = [[1,'第一名',1,'王小明','Tom','Howdy 2',100,'Judy','總部・全國第1名',''],[1,'第一名',2,'林大寶','待補','Kids 2',97,'待補','分校補做',''],[2,'第二名',1,'陳小美','Amy','Howdy 2',92,'Judy','分校補做','補考'],[3,'第三名',1,'張家豪','Ken','Kids 2',89,'Maggie','分校補做',''],[4,'優勝',1,'李安安','','Howdy 3',84,'','','']]
+    .map(([rk, rank, no, name, eng, level, score, teacher, trophy, note], i) => ({ id:i + 1, rk, rank, no, name, eng, level, score, teacher, trophy, note }));
   const mlog = [], L = (who, kind, item, action) => mlog.push({ at:new Date().toISOString(), who, kind, item, action });
   const gear = [['01 餅乾與餐盒','餅乾禮品（幸福商行購買）','10 箱'],['01 餅乾與餐盒','麵包餐盒（中寮）','200 盒'],['02 交通管制','LED 交通指揮棒','2 大 3 小'],['02 交通管制','活動指引牌',''],['03 營火與安全','營火架','1 座'],['03 營火與安全','急救箱','']]
     .map(([sec, name, qty], i) => ({ id:900 + i, sort:i, sec, name, qty, note:'' }));
@@ -680,6 +703,8 @@ const mock = (() => {
       case 'xmas_admin_set_staff_pw': admin(a.p_pw); return { ok:true };
       case 'xmas_admin_log': admin(a.p_pw); return mlog.slice().reverse();
       case 'xmas_staff_zones': staff(a.p_pw); return zones.slice();
+      case 'xmas_staff_awards': staff(a.p_pw); return awards;
+      case 'xmas_staff_award_mark': { staff(a.p_pw); const w = awards.find(x => x.id === a.p_id); w[a.p_stage + '_at'] = a.p_on ? now() : null; w[a.p_stage + '_by'] = a.p_on ? a.p_by : null; L(a.p_by, '獎盃', w.name, a.p_stage + (a.p_on ? ' ✔' : ' 取消')); return { ok:true }; }
       case 'xmas_staff_zones_save': staff(a.p_pw); zones.splice(0, zones.length, ...a.p_zones); return { ok:true };
       case 'xmas_staff_zone_rename': staff(a.p_pw); gear.forEach(g => { if (g.zone === a.p_old) g.zone = a.p_new; }); return { ok:true };
       case 'xmas_staff_gear_zone': { staff(a.p_pw); const g = gear.find(x => x.id === a.p_id); g.zone = a.p_zone; L(a.p_by, '器材', g.name, '放到集中區：' + a.p_zone); return { ok:true }; }
@@ -900,6 +925,7 @@ async function loadAdmin() {
       try { A.data.gear = await rpc('xmas_staff_gear', { p_pw:A.pw }); } catch (e) { A.data.gear = null; }
     }
     try { A.data.zones = await rpc('xmas_staff_zones', { p_pw:A.pw }); } catch (e) { A.data.zones = null; }
+    try { A.data.awards = await rpc('xmas_staff_awards', { p_pw:A.pw }); } catch (e) { A.data.awards = null; }
   } catch (e) {
     if (/unauthorized/.test(e.message) && A.team) return false;
     if (/unauthorized/.test(e.message)) { ss.del('xmas_pw'); $('aApp').hidden = true; $('aLogin').hidden = false; return false; }
@@ -908,8 +934,8 @@ async function loadAdmin() {
   $('aLogin').hidden = true; $('aApp').hidden = false;
   const staff = A.role === 'staff';
   $('aTitle').textContent = A.data.settings.title + (staff ? '｜工作人員' : '｜回條後台');
-  document.querySelectorAll('.tab').forEach(t => t.hidden = staff && !['checkin','gear'].includes(t.dataset.t));
-  if (staff && !['checkin','gear'].includes(A.tab)) setTimeout(() => document.querySelector('.tab[data-t=checkin]').click());
+  document.querySelectorAll('.tab').forEach(t => t.hidden = staff && !['checkin','gear','award'].includes(t.dataset.t));
+  if (staff && !['checkin','gear','award'].includes(A.tab)) setTimeout(() => document.querySelector('.tab[data-t=checkin]').click());
   $('bLogout').hidden = !!A.team;
   if (!A.meAsked) { A.meAsked = true; setTimeout(() => pickMe(null, true)); }
   if (location.hash === '#checkin' && !A.ciRouted) { A.ciRouted = true; setTimeout(() => document.querySelector('.tab[data-t=checkin]').click()); }
@@ -918,12 +944,12 @@ async function loadAdmin() {
   requestAnimationFrame(() => window.scrollTo(0, y));
   return true;
 }
-function renderAll() { renderCheckin(); renderGear(); if (A.role === 'staff') return; renderStats(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
+function renderAll() { renderCheckin(); renderGear(); renderAward(); if (A.role === 'staff') return; renderStats(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   A.tab = t.dataset.t;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  ['stats','checkin','gear','log','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
+  ['stats','checkin','gear','award','log','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
   if (A.stale) { A.stale = false; renderAll(); }
   if (A.tab === 'log') loadLog();
 });
@@ -1182,7 +1208,7 @@ function ciPoll() {
       if (ch && document.activeElement?.id !== 'ciQ') { A.stale = true; renderCheckin(); }
       else if (ch) { A.stale = true; renderCiList(); }
     } catch (e) {}
-  }, 8000);
+  }, 5000);
 }
 
 /* ---------- 器材清點 ---------- */
@@ -1351,7 +1377,69 @@ async function gearReload() {
     A.data.gear = g; A.data.zones = z; renderGear(); } catch (e) {} }
 function gearPoll() {
   if (GR.timer) return;
-  GR.timer = setInterval(() => { if (A.tab === 'gear' && !document.hidden && A.pw && !GR.edit && $('modal').hidden) gearReload(); }, 8000);
+  GR.timer = setInterval(() => { if (A.tab === 'gear' && !document.hidden && A.pw && !GR.edit && $('modal').hidden) gearReload(); }, 5000);
+}
+
+/* ---------- 獎盃領取 ---------- */
+const AW = { rk:0, q:'', st:'', timer:null };
+const RKC = { 1:'#C2185B', 2:'#D45584', 3:'#8E5BAE', 4:'#5C6F8A' };
+function renderAward() {
+  const box = $('tAward'); if (!box || !A.data) return;
+  const W = A.data.awards;
+  if (!W) { box.innerHTML = '<p class="hint" style="font-size:18px">獎盃名單還沒建立：請先到 Supabase 執行 update_award.sql</p>'; return; }
+  const tro = W.filter(a => a.rk < 4), pl = tro.filter(a => a.placed_at).length, got = W.filter(a => a.got_at).length;
+  const ranks = [...new Set(W.map(a => a.rk))].sort();
+  const q = AW.q.trim();
+  const list = W.filter(a => (!AW.rk || a.rk === AW.rk) && (!q || (a.name + a.eng + a.teacher).toLowerCase().includes(q.toLowerCase()))
+    && (!AW.st || (AW.st === 'place' ? a.rk < 4 && !a.placed_at : !a.got_at)));
+  box.innerHTML = `
+    <div class="g-top" style="grid-template-columns:repeat(2,1fr)">
+      <div class="g-sum" style="cursor:default"><b>🏆 獎盃已放置</b><span>${pl} / ${tro.length}</span><i style="width:${tro.length ? pl / tro.length * 100 : 0}%"></i></div>
+      <div class="g-sum" style="cursor:default"><b>🙌 已領取</b><span>${got} / ${W.length}</span><i style="width:${W.length ? got / W.length * 100 : 0}%"></i></div></div>
+    <input class="ci-search" id="awQ" placeholder="🔍 輸入學生名字或英文名…" value="${esc(AW.q)}" autocomplete="off">
+    <div class="ci-chips"><button class="ci-chip ${AW.rk ? '' : 'on'}" data-rk="0">全部<small>${got}/${W.length}</small></button>
+      ${ranks.map(r => { const l = W.filter(a => a.rk === r); return `<button class="ci-chip ${AW.rk === r ? 'on' : ''}" data-rk="${r}" style="${AW.rk === r ? `background:${RKC[r]};border-color:${RKC[r]}` : `border-color:${RKC[r]}66`}">${esc(l[0].rank)}<small>${l.filter(a => a.got_at).length}/${l.length}</small></button>`; }).join('')}</div>
+    <div class="ci-opts"><div class="seg" id="awSt"><button data-v="" class="${AW.st ? '' : 'on'}">全部</button><button data-v="place" class="${AW.st === 'place' ? 'on' : ''}">還沒放置</button><button data-v="got" class="${AW.st === 'got' ? 'on' : ''}">還沒領取</button></div>
+      <span class="hint" style="margin:0">每一次按都會再確認一次｜我是：<b>${esc(me() || '（還沒選）')}</b> <a href="#" id="awMe">改</a></span></div>
+    <div class="aw-grid">${list.map(a => `<div class="aw-card ${a.got_at ? 'got' : a.placed_at ? 'pl' : ''} ${a.teacher === '待補' ? 'awtbd' : ''}" style="--rc:${RKC[a.rk]}">
+        <div class="aw-h"><span class="aw-rk">${esc(a.rank)} #${a.no}</span>${a.note ? `<span class="aw-note">${esc(a.note)}</span>` : ''}<span class="sp"></span><span class="aw-sc">${a.score ?? ''}<small>分</small></span></div>
+        <div class="aw-nm">${esc(a.name)} ${a.eng && a.eng !== '待補' ? `<small>${esc(a.eng)}</small>` : ''}</div>
+        <div class="aw-in">${esc([a.level, a.teacher && a.teacher !== '待補' ? a.teacher + ' 老師' : ''].filter(Boolean).join('・'))}${a.teacher === '待補' ? '<span class="aw-tb">英文名、老師待補</span>' : ''}</div>
+        <div class="aw-tr">${a.rk < 4 ? `🏆 ${esc(a.trophy)}` : '（優勝・沒有獎盃）'}</div>
+        <div class="aw-bs">${a.rk < 4 ? `<button class="aw-b ${a.placed_at ? 'ok' : ''}" data-aw="${a.id}" data-st="placed">${a.placed_at ? '✔ 獎盃已放置' : '🏆 獎盃放好了'}${a.placed_at ? `<small>${esc(a.placed_by || '')} ${esc(hm(a.placed_at))}</small>` : '<small>未放置</small>'}</button>` : ''}
+          <button class="aw-b ${a.got_at ? 'ok' : ''}" data-aw="${a.id}" data-st="got">${a.got_at ? '✔ 已領取' : '🙌 學生已領取'}${a.got_at ? `<small>${esc(a.got_by || '')} ${esc(hm(a.got_at))}</small>` : '<small>未領取</small>'}</button></div>
+      </div>`).join('') || '<p class="hint" style="font-size:18px">這裡沒有人</p>'}</div>`;
+  const qi = $('awQ'); let tm;
+  qi.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(tm); tm = setTimeout(() => { AW.q = qi.value; renderAward(); const n = $('awQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
+  qi.addEventListener('compositionend', () => { AW.q = qi.value; renderAward(); const n = $('awQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  box.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { AW.rk = +b.dataset.rk; renderAward(); });
+  $('awSt').querySelectorAll('button').forEach(b => b.onclick = () => { AW.st = b.dataset.v; renderAward(); });
+  $('awMe').onclick = e => { e.preventDefault(); pickMe(); };
+  box.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => {
+    const a = W.find(x => x.id === +b.dataset.aw), st = b.dataset.st, on = !a[st + '_at'];
+    const who = askMe(false, () => {}); if (!who) return;
+    const what = st === 'placed' ? '獎盃已經放到頒獎桌上了' : '學生已經領到獎盃了';
+    openModal(`<h4 class="me-h" style="font-size:26px!important">${on ? '請確認' : '要取消嗎？'}</h4>
+      <div class="aw-cf" style="--rc:${RKC[a.rk]}"><span class="aw-rk">${esc(a.rank)} #${a.no}</span><div class="aw-nm" style="font-size:34px">${esc(a.name)} <small>${esc(a.eng && a.eng !== '待補' ? a.eng : '')}</small></div>
+        <div style="font-size:20px;margin-top:6px">${on ? what + '？' : `取消「${st === 'placed' ? '獎盃已放置' : '已領取'}」（原本是 ${esc(a[st + '_by'] || '')} ${esc(hm(a[st + '_at']))} 按的）`}</div></div>
+      <div class="acts" style="gap:12px;margin-top:18px"><button class="pbtn sec" id="mCancel" style="flex:1;margin:0">返回</button><button class="pbtn" id="awOk" style="flex:1;margin:0;${on ? '' : 'background:var(--red)'}">${on ? '✓ 確認' : '確定取消'}</button></div>`);
+    $('modalIn').classList.add('big');
+    $('mCancel').onclick = closeModal;
+    $('awOk').onclick = async () => {
+      closeModal(); const old = [a[st + '_at'], a[st + '_by']];
+      a[st + '_at'] = on ? new Date().toISOString() : null; a[st + '_by'] = on ? who : null; renderAward();
+      try { await rpc('xmas_staff_award_mark', { p_pw:A.pw, p_id:a.id, p_stage:st, p_on:on, p_by:who }); }
+      catch (e) { [a[st + '_at'], a[st + '_by']] = old; renderAward(); alertMsg('沒有存到，請再按一次：' + e.message); }
+    };
+  });
+  awardPoll();
+}
+function awardPoll() {
+  if (AW.timer) return;
+  AW.timer = setInterval(async () => {
+    if (A.tab !== 'award' || document.hidden || !A.pw || !$('modal').hidden || document.activeElement?.id === 'awQ') return;
+    try { A.data.awards = await rpc('xmas_staff_awards', { p_pw:A.pw }); renderAward(); } catch (e) {}
+  }, 5000);
 }
 
 /* ---------- 更動紀錄（後台） ---------- */
@@ -1370,7 +1458,7 @@ function renderLog() {
   const dt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${hm(t)}:${String(d.getSeconds()).padStart(2, '0')}`; };
   box.innerHTML = `<h3 style="margin-top:4px">📜 更動紀錄 <small class="hint">共 ${R.length} 筆，最新的在最上面</small><span class="sp"></span>
       <button class="mini" id="lgRe">↻ 重新整理</button><button class="mini" id="lgCsv">⬇ 下載 Excel（CSV）</button></h3>
-    <div class="ci-opts"><div class="seg" id="lgKind">${['', '報到', '器材'].map(k => `<button data-v="${k}" class="${LG.kind === k ? 'on' : ''}">${k || '全部'}</button>`).join('')}</div>
+    <div class="ci-opts"><div class="seg" id="lgKind">${['', '報到', '器材', '獎盃'].map(k => `<button data-v="${k}" class="${LG.kind === k ? 'on' : ''}">${k || '全部'}</button>`).join('')}</div>
       <select id="lgWho" class="sel" style="width:auto"><option value="">所有人</option>${whos.map(w => `<option ${LG.who === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
       <input id="lgQ" placeholder="搜尋學生、器材…" value="${esc(LG.q)}" style="flex:1;min-width:160px"></div>
     <div class="tablewrap"><table><thead><tr><th>時間</th><th>是誰</th><th>類別</th><th>項目</th><th>動作</th></tr></thead>
