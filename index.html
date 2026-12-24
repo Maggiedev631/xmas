@@ -762,7 +762,7 @@ const mock = (() => {
         for (let i = students.length - 1; i >= 0; i--) if (students[i].class_name === a.p_class) { delete replies[students[i].id]; students.splice(i, 1); }
         return { ok:true };
       case 'xmas_admin_set_reply': admin(a.p_pw);
-        for (const f of fam(students.find(x => x.id === a.p_id))) {
+        for (const f of (a.p_family === false ? [students.find(x => x.id === a.p_id)] : fam(students.find(x => x.id === a.p_id)))) {
           if (a.p_attend === null) delete replies[f.id];
           else { const old = replies[f.id];
             replies[f.id] = { attend:a.p_attend, adults:a.p_attend ? a.p_adults : 0, kids:a.p_attend ? a.p_kids : 0, reason: a.p_attend ? '' : (a.p_reason || '').trim().slice(0, 200), source:'teacher', submitted_at: old ? old.submitted_at : now(), updated_at:now() }; } }
@@ -1138,15 +1138,16 @@ const STAFF = { A:'Cherry、Vicky', B:'育惠、邱老師、Lyn', C:'依庭、�
 const HELPERS = { A:'家菱、淑靚', B:'易興、吏暘', C:'芫熙、羽軒' };
 const STAFF_ROLES = [['📸 拍照組','Kiki、意晴、Maggie'],['🛎️ 櫃檯','育萍、鈺偵、育翎'],['💡 燈光・音響','Jackie、老蔡'],['🚦 交通疏導','邱大哥、許大哥'],['🏃 機動人員','珈銘']];
 const hasGrp = () => A.data.students.some(s => s.grp);
-const ciPool = () => CI.grp && hasGrp() ? A.data.students.filter(s => s.grp === CI.grp)
-  : A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at || s.grp);
+const cancelled = s => s.attend === false && !s.checkin_at;
+const ciPool = () => CI.grp && hasGrp() ? A.data.students.filter(s => s.grp === CI.grp && !cancelled(s))
+  : A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at || (s.grp && !cancelled(s)));
 function renderCheckin() {
   const box = $('tCheckin'); if (!box || !A.data) return;
   const G = hasGrp(); if (!G) CI.grp = '';
   const pool = ciPool(), done = pool.filter(s => s.checkin_at).length;
   const byG = {}; for (const s of pool) { const g = gv(s, 'class_name'); (byG[g] ||= { n:0, d:0 }); byG[g].n++; if (s.checkin_at) byG[g].d++; }
   const gs = Object.keys(byG).sort((a, b) => sortNames('class_name', a, b));
-  const gc = k => { const l = A.data.students.filter(s => s.grp === k); return `${l.filter(s => s.checkin_at).length}/${l.length}`; };
+  const gc = k => { const l = A.data.students.filter(s => s.grp === k && !cancelled(s)); return `${l.filter(s => s.checkin_at).length}/${l.length}`; };
   box.innerHTML = `
     ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<span class="tn">${esc(STAFF[k])}</span><span class="hp"><i>小幫手：</i>${esc(HELPERS[k])}</span><small>${gc(k)}</small></button>`).join('')}
       <button data-grp="" class="${CI.grp ? '' : 'on'}" style="--gc:#6d4c41">全部</button></div>` : ''}
@@ -1179,16 +1180,16 @@ function renderCiList() {
   const stOk = s => CI.st === 'all' || (CI.st === 'yes') === !!s.checkin_at;
   const list = ciPool().filter(s => (!q || s.name.includes(q)) && (q || !CI.g || gv(s, 'class_name') === CI.g) && stOk(s))
     .sort(inGrp ? (a, b) => (a.grp_no || 999) - (b.grp_no || 999) : sortStu);
-  const other = inGrp && q ? A.data.students.filter(s => s.grp !== CI.grp && s.name.includes(q)).sort(sortStu) : [];
+  const other = inGrp && q ? A.data.students.filter(s => (s.grp !== CI.grp || cancelled(s)) && s.name.includes(q)).sort(sortStu) : [];
   const sibsIn = s => sibsOf(s).filter(x => !inGrp || x.grp === s.grp);
-  const card = (s, showGrp) => { const sb = sibsIn(s), left = sb.filter(x => !x.checkin_at), nr = !s.grp && (isWait(s) || !s.attend);
-    const info = inGrp || showGrp ? [s.class_name, s.care_class, s.eng_class].filter(Boolean).join('・') : s.class_name + (nr ? '・沒回覆參加' : '');
+  const card = (s, showGrp) => { const sb = sibsIn(s), left = sb.filter(x => !x.checkin_at && !cancelled(x)), nr = (!s.grp && (isWait(s) || !s.attend)) || cancelled(s);
+    const info = (inGrp || showGrp ? [s.class_name, s.care_class, s.eng_class].filter(Boolean).join('・') : s.class_name) + (cancelled(s) ? '・已請假（不參加）' : nr && !(inGrp || showGrp) ? '・沒回覆參加' : '');
     return `<div class="ci-card ${s.checkin_at ? 'ok' : ''} ${nr && !s.checkin_at ? 'nr' : ''}" data-ci="${esc(s.id)}" role="button" tabindex="0">
       <span class="st">${s.checkin_at ? '✔' : '○'}</span>
       ${s.grp && (inGrp || showGrp) ? `<span class="ci-no" style="background:${GRPS[s.grp] || '#888'}">${showGrp || !inGrp ? s.grp + '組 ' : ''}${s.grp_no || ''}</span>` : ''}
       <span class="nm">${esc(s.name)}</span>
       <span class="gr">${esc(info)}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}${!s.grp && hasGrp() && !s.checkin_at ? '<span class="ci-nogrp">還沒分組・點我分組並報到</span>' : ''}
-      ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${inGrp ? '同組：' : ''}${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : '')).join('、'))}</span>` : ''}
+      ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${inGrp ? '同組：' : ''}${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : cancelled(x) ? '（請假）' : '')).join('、'))}</span>` : ''}
       ${s.checkin_at && left.length ? `<button class="ci-famb" data-fam="${esc(s.id)}">＋${esc(left.map(x => x.name).join('、'))} 一起報到</button>` : ''}
     </div>`; };
   let html = '';
@@ -1198,7 +1199,7 @@ function renderCiList() {
     html = Object.keys(groups).sort((a, b) => sortNames('class_name', a, b)).map(n => { const g = groups[n];
       return `<div class="ci-gh">${esc(n)}<small>${g.filter(s => s.checkin_at).length} / ${g.length}</small></div><div class="ci-grid">${g.map(s => card(s, true)).join('')}</div>`; }).join('');
   }
-  if (other.length) html += `<div class="ci-gh">在其他組找到<small>點了一樣可以報到</small></div><div class="ci-grid">${other.map(s => card(s, true)).join('')}</div>`;
+  if (other.length) html += `<div class="ci-gh">其他組／已請假<small>點了一樣可以報到</small></div><div class="ci-grid">${other.map(s => card(s, true)).join('')}</div>`;
   const nr = !list.length && !other.length;
   $('ciList').innerHTML = (html || `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${!inGrp && CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : inGrp ? '，可以切到「全部」再找' : ''}` : '這裡沒有人 🎉'}</p>`)
     + (hasGrp() && (q || CI.show === 'all') ? `<button class="ci-new" id="ciNew">＋ 新增臨時學生${q ? `「${esc(q)}」` : ''}（系統裡沒有的）</button>` : '');
@@ -1733,7 +1734,9 @@ function editReply(id) {
   const s = A.data.students.find(x => x.id === id);
   const cur = isWait(s) ? '' : s.attend ? 'yes' : 'no';
   const sb = sibsOf(s);
-  openModal(`<h4>${esc(s.name)}（${esc(s.class_name)}）回覆</h4>${sb.length ? `<div class="famnote">👨‍👩‍👧 會一起套用到同家的 ${esc(sb.map(x => x.name).join('、'))}，人數請填全家</div>` : ''}
+  openModal(`<h4>${esc(s.name)}（${esc(s.class_name)}）回覆</h4>${sb.length ? `<div class="famnote">👨‍👩‍👧 同家：${esc(sb.map(x => x.name).join('、'))}
+      <div class="seg" id="mFam" style="margin-top:8px"><button data-v="1">全家一起改</button><button data-v="0">只改 ${esc(s.name)}</button></div>
+      <div id="mFamHint" style="margin-top:6px;font-size:13px"></div></div>` : ''}
     <label>狀態</label><select id="mAtt"><option value="">還沒回覆（清除）</option><option value="yes">參加</option><option value="no">不參加</option></select>
     <div class="row" id="mCnt"><div><label>大人</label><input type="number" id="mAd" min="0" max="10" value="${s.adults ?? 1}"></div>
       <div><label>小孩</label><input type="number" id="mKd" min="0" max="10" value="${s.kids ?? 1}"></div></div>
@@ -1742,12 +1745,16 @@ function editReply(id) {
     <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="mOk">儲存</button></div>`);
   $('mAtt').value = cur;
   const sync = () => { $('mCnt').style.display = $('mAtt').value === 'yes' ? 'flex' : 'none'; $('mRsnBox').style.display = $('mAtt').value === 'no' ? 'block' : 'none'; };
-  $('mAtt').onchange = sync; sync();
+  let fam = true, famTouched = false;
+  const famDraw = () => { if (!$('mFam')) return; $('mFam').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === fam));
+    $('mFamHint').textContent = fam ? '兄弟姊妹會一起變成一樣的狀態和人數（人數請填全家）' : `只改 ${s.name}，兄弟姊妹維持原本的回覆`; };
+  if ($('mFam')) $('mFam').querySelectorAll('button').forEach(b => b.onclick = () => { fam = b.dataset.v === '1'; famTouched = true; famDraw(); });
+  $('mAtt').onchange = () => { sync(); if (!famTouched && sb.length) { fam = $('mAtt').value !== 'no'; famDraw(); } }; sync(); famDraw();
   $('mCancel').onclick = closeModal;
   $('mOk').onclick = async () => {
     const v = $('mAtt').value;
     await call('xmas_admin_set_reply', { p_id:id, p_attend: v === '' ? null : v === 'yes',
-      p_adults: Math.max(0, +$('mAd').value || 0), p_kids: Math.max(0, +$('mKd').value || 0), p_reason: $('mRsn').value.trim() });
+      p_adults: Math.max(0, +$('mAd').value || 0), p_kids: Math.max(0, +$('mKd').value || 0), p_reason: $('mRsn').value.trim(), ...(sb.length ? { p_family:fam } : {}) });
     closeModal(); await loadAdmin();
   };
 }
