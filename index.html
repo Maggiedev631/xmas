@@ -1356,7 +1356,7 @@ function renderGear() {
     <div class="ci-opts"><div class="seg" id="gView"><button data-v="sec" class="${GR.view === 'sec' ? 'on' : ''}">依分類</button>${Z ? `<button data-v="zone" class="${GR.view === 'zone' ? 'on' : ''}">📍 依集中區</button><button data-v="held" class="${GR.view === 'held' ? 'on' : ''}">🙋 拿走中（${G.filter(g => g.holder).length}）</button>` : ''}</div>
       <div class="seg" id="gOnly"><button data-v="0" class="${GR.only ? '' : 'on'}">全部項目</button><button data-v="1" class="${GR.only ? 'on' : ''}">只看未完成</button></div>
       <span class="hint" style="margin:0">我是：<b>${esc(me() || '（還沒填）')}</b> <a href="#" id="gMe">改</a></span><span class="sp"></span>
-      <button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
+      <button class="mini pri" id="gNew">＋ 新增器材</button><button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
     ${view === 'held' && !groups.length ? '<p class="hint" style="font-size:18px">目前沒有人拿走器材 👍</p>' : ''}
     ${groups.map(sec => { const items = G.filter(g => groupOf(g) === sec).sort((a, b) => a.sec.localeCompare(b.sec, 'zh-Hant') || a.sort - b.sort || a.id - b.id), vis = items.filter(show);
       if (!vis.length && !GR.edit && !(view === 'zone' && Z.includes(sec))) return '';
@@ -1397,19 +1397,23 @@ function renderGear() {
   });
   const editItem = (g, sec) => {
     openModal(`<h4>${g ? '修改項目' : '新增項目'}</h4>
-      <label>分類</label><input id="geSec" value="${esc(g ? g.sec : sec)}" list="geSecs"><datalist id="geSecs">${secs.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      <label>分類</label><div class="ci-chips" style="margin:2px 0 6px">${secs.map(s => `<button type="button" class="ci-chip ${(g ? g.sec : sec) === s ? 'on' : ''}" data-gsec="${esc(s)}" style="font-size:14px;padding:6px 10px">${esc(s)}</button>`).join('')}</div>
+      <input id="geSec" value="${esc(g ? g.sec : sec)}" placeholder="或輸入新的分類名稱">
       <label>器材名稱</label><input id="geName" value="${esc(g ? g.name : '')}">
       <label>數量</label><input id="geQty" value="${esc(g ? g.qty : '')}" placeholder="例：3 座、10 箱">
       <label>備註</label><input id="geNote" value="${esc(g ? g.note : '')}" placeholder="例：誰負責、放哪裡">
       <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="geOk">儲存</button></div>`);
     $('mCancel').onclick = closeModal;
+    $('modalIn').querySelectorAll('[data-gsec]').forEach(b => b.onclick = () => { $('geSec').value = b.dataset.gsec; $('modalIn').querySelectorAll('[data-gsec]').forEach(x => x.classList.toggle('on', x === b)); });
+    setTimeout(() => $('geName')?.focus(), 50);
     $('geOk').onclick = async () => {
       const r = await rpc('xmas_staff_gear_save', { p_pw:A.pw, p_id:g ? g.id : null, p_sec:$('geSec').value.trim(), p_name:$('geName').value.trim(), p_qty:$('geQty').value.trim(), p_note:$('geNote').value.trim(), p_by:whoAmI() }).catch(e => alertMsg(e.message));
-      if (r && r.ok) { closeModal(); await gearReload(); } else if (r) alertMsg('請填器材名稱');
+      if (r && r.ok) { GR.lastSec = $('geSec').value.trim(); closeModal(); await gearReload(); } else if (r) alertMsg('請填器材名稱');
     };
   };
   box.querySelectorAll('[data-ged]').forEach(b => b.onclick = () => editItem(G.find(x => x.id === +b.dataset.ged)));
   box.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => editItem(null, b.dataset.gadd));
+  $('gNew').onclick = () => { if (askMe(false, () => $('gNew').click())) editItem(null, GR.lastSec || secs[secs.length - 1] || '01 其他'); };
   if ($('gAddSec')) $('gAddSec').onclick = () => editItem(null, `${String(secs.length + 1).padStart(2, '0')} 新分類`);
   box.querySelectorAll('[data-gdel]').forEach(b => b.onclick = async () => {
     const g = G.find(x => x.id === +b.dataset.gdel); if (!confirm(`刪除「${g.name}」？`)) return;
