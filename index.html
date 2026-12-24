@@ -241,6 +241,8 @@ details.cgroup>summary .sp{flex:1}
 .modal .in.wide{max-width:720px}
 .ci-gtabs{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;margin-bottom:16px}
 .ci-gtabs button{border:3px solid var(--gc);background:#fff;color:var(--gc);border-radius:16px;padding:12px 10px;font-size:28px;font-weight:900;cursor:pointer;line-height:1.1}
+.ci-gtabs button .tn{font-size:19px;font-weight:800;white-space:nowrap}
+@media (max-width:1000px){.ci-gtabs button .tn{display:block;font-size:16px;margin-top:2px}}
 .ci-gtabs button small{display:block;font-size:15px;font-weight:700;opacity:.85;margin-top:2px}
 .ci-gtabs button.on{background:var(--gc);color:#fff}
 .ci-gtabs button[data-grp=""]{font-size:18px;padding:12px 18px}
@@ -981,7 +983,7 @@ function renderAttend() {
 /* ---------- 當天報到 ---------- */
 const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null, grp:(() => { try { return localStorage.getItem('xmas_ci_grp') || ''; } catch (e) { return ''; } })() };
 const GRPS = { A:'#C0392B', B:'#1E8449', C:'#2471A3' };
-const STAFF = { A:'Cherry、Vicky', B:'育惠、邱老師、Lyn', C:'依庭、茄茂、珈銘（機動人員）' };
+const STAFF = { A:'Cherry、Vicky', B:'育惠、邱老師、Lyn', C:'依庭、茄茂、珈銘' };
 const STAFF_ROLES = [['📸 拍照組','Kiki、意晴、Maggie'],['🛎️ 櫃檯','育萍、鈺偵'],['💡 燈光・音響','Jackie、老蔡'],['🏃 機動人員','珈銘']];
 const hasGrp = () => A.data.students.some(s => s.grp);
 const ciPool = () => CI.grp && hasGrp() ? A.data.students.filter(s => s.grp === CI.grp)
@@ -994,10 +996,10 @@ function renderCheckin() {
   const gs = Object.keys(byG).sort((a, b) => sortNames('class_name', a, b));
   const gc = k => { const l = A.data.students.filter(s => s.grp === k); return `${l.filter(s => s.checkin_at).length}/${l.length}`; };
   box.innerHTML = `
-    ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<small>${gc(k)}</small></button>`).join('')}
+    ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<span class="tn">（${esc(STAFF[k])}）</span><small>${gc(k)}</small></button>`).join('')}
       <button data-grp="" class="${CI.grp ? '' : 'on'}" style="--gc:#6d4c41">全部</button></div>` : ''}
-    ${G ? (CI.grp ? `<div class="ci-staff" style="--gc:${GRPS[CI.grp]}">👩‍🏫 <b>${CI.grp}組老師</b>　${esc(STAFF[CI.grp])}</div>`
-      : `<div class="ci-staffall">${Object.keys(GRPS).map(k => `<div style="--gc:${GRPS[k]}"><b>${k}組</b>${esc(STAFF[k])}</div>`).join('')}${STAFF_ROLES.map(([r, n]) => `<div><b>${r}</b>${esc(n)}</div>`).join('')}</div>`) : ''}
+    ${G ? (CI.grp ? ''
+      : `<div class="ci-staffall">${STAFF_ROLES.map(([r, n]) => `<div><b>${r}</b>${esc(n)}</div>`).join('')}</div>`) : ''}
     <div class="ci-top"><div class="ci-big" ${CI.grp ? `style="color:${GRPS[CI.grp]}"` : ''}>${CI.grp ? CI.grp + '組 ' : ''}${done}<small> / ${pool.length} 位已報到</small></div>
       <div class="ci-bar"><i style="width:${pool.length ? done / pool.length * 100 : 0}%;${CI.grp ? `background:${GRPS[CI.grp]}` : ''}"></i></div></div>
     <input class="ci-search" id="ciQ" placeholder="🔍 輸入小朋友名字…" value="${esc(CI.q)}" autocomplete="off">
