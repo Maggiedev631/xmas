@@ -320,6 +320,12 @@ html,body{max-width:100%;overflow-x:hidden}
 .gp small{display:block;font-size:12px;font-weight:600}
 .gp.ok{background:#3fbf7f;border-color:#2f9e66;color:#fff}
 @media (max-width:700px){.g-sum b{font-size:16px;white-space:nowrap}.g-sum span{font-size:22px}.g-top{grid-template-columns:repeat(3,minmax(0,1fr))}.g-sum.all{grid-column:1/-1}.gp{min-width:0;flex:1}}
+.grp-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grp-pick button{border:3px solid var(--gc);background:#fff;color:var(--gc);border-radius:16px;padding:18px 6px;font-size:30px;font-weight:900;cursor:pointer;line-height:1.15}
+.grp-pick button small{display:block;font-size:14px;font-weight:700;margin-top:4px}
+.grp-pick button.on{background:var(--gc);color:#fff}
+.ci-nogrp{display:block;margin-top:6px;background:#fff1cc;color:#8a5a00;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:800}
+.ci-new{margin-top:14px;width:100%;border:2.5px dashed var(--gold);background:#fffaf0;color:#8a5a00;border-radius:14px;padding:14px;font-size:19px;font-weight:800;cursor:pointer}
 .ci-no{display:inline-block;color:#fff;font-weight:800;font-size:14px;border-radius:8px;padding:1px 8px;margin-bottom:4px}
 .ci-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
 .ci-big{font-size:40px;font-weight:800;color:#1e7b4a;line-height:1}
@@ -711,6 +717,10 @@ const mock = (() => {
       case 'xmas_admin_set_staff_pw': admin(a.p_pw); return { ok:true };
       case 'xmas_admin_log': admin(a.p_pw); return mlog.slice().reverse();
       case 'xmas_staff_zones': staff(a.p_pw); return zones.slice();
+      case 'xmas_staff_assign_grp': { staff(a.p_pw); const s = students.find(x => x.id === a.p_id); const n = Math.max(0, ...students.filter(x => x.grp === a.p_grp).map(x => x.grp_no || 0)) + 1;
+        Object.assign(s, { grp:a.p_grp, grp_no:n, checkin_at:s.checkin_at || now() }); L(a.p_by, '報到', s.name, '臨時參加，分到 ' + a.p_grp + ' 組 #' + n); return { ok:true, grp:a.p_grp, grp_no:n, checkin_at:s.checkin_at }; }
+      case 'xmas_staff_add_walkin': { staff(a.p_pw); const n = Math.max(0, ...students.filter(x => x.grp === a.p_grp).map(x => x.grp_no || 0)) + 1; const id = 'w' + (uid++);
+        students.push({ id, class_name:a.p_grade, name:a.p_name, code:'000', care_class:'', eng_class:'', grp:a.p_grp, grp_no:n, checkin_at:now(), family_id:null }); L(a.p_by, '報到', a.p_name, '新增臨時學生'); return { ok:true, id, grp:a.p_grp, grp_no:n }; }
       case 'xmas_staff_awards': staff(a.p_pw); return awards;
       case 'xmas_staff_award_mark': { staff(a.p_pw); const w = awards.find(x => x.id === a.p_id); w[a.p_stage + '_at'] = a.p_on ? now() : null; w[a.p_stage + '_by'] = a.p_on ? a.p_by : null; L(a.p_by, '獎盃', w.name, a.p_stage + (a.p_on ? ' ✔' : ' 取消')); return { ok:true }; }
       case 'xmas_staff_zones_save': staff(a.p_pw); zones.splice(0, zones.length, ...a.p_zones); return { ok:true };
@@ -1165,7 +1175,7 @@ function renderCiList() {
       <span class="st">${s.checkin_at ? '✔' : '○'}</span>
       ${s.grp && (inGrp || showGrp) ? `<span class="ci-no" style="background:${GRPS[s.grp] || '#888'}">${showGrp || !inGrp ? s.grp + '組 ' : ''}${s.grp_no || ''}</span>` : ''}
       <span class="nm">${esc(s.name)}</span>
-      <span class="gr">${esc(info)}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}
+      <span class="gr">${esc(info)}</span>${s.checkin_at ? ` <span class="tm">${esc(hm(s.checkin_at))} 到</span>` : ''}${!s.grp && hasGrp() && !s.checkin_at ? '<span class="ci-nogrp">還沒分組・點我分組並報到</span>' : ''}
       ${sb.length ? `<span class="ci-fam">👨‍👩‍👧 ${inGrp ? '同組：' : ''}${esc(sb.map(x => x.name + (x.checkin_at ? '✔' : '')).join('、'))}</span>` : ''}
       ${s.checkin_at && left.length ? `<button class="ci-famb" data-fam="${esc(s.id)}">＋${esc(left.map(x => x.name).join('、'))} 一起報到</button>` : ''}
     </div>`; };
@@ -1177,16 +1187,63 @@ function renderCiList() {
       return `<div class="ci-gh">${esc(n)}<small>${g.filter(s => s.checkin_at).length} / ${g.length}</small></div><div class="ci-grid">${g.map(s => card(s, true)).join('')}</div>`; }).join('');
   }
   if (other.length) html += `<div class="ci-gh">在其他組找到<small>點了一樣可以報到</small></div><div class="ci-grid">${other.map(s => card(s, true)).join('')}</div>`;
-  $('ciList').innerHTML = html || `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${!inGrp && CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : inGrp ? '，可以切到「全部」再找' : ''}` : '這裡沒有人 🎉'}</p>`;
+  const nr = !list.length && !other.length;
+  $('ciList').innerHTML = (html || `<p class="hint" style="font-size:18px">${q ? `找不到「${esc(q)}」${!inGrp && CI.show === 'att' ? '，試試切到「全部學生（臨時來的）」' : inGrp ? '，可以切到「全部」再找' : ''}` : '這裡沒有人 🎉'}</p>`)
+    + (hasGrp() && (q || CI.show === 'all') ? `<button class="ci-new" id="ciNew">＋ 新增臨時學生${q ? `「${esc(q)}」` : ''}（系統裡沒有的）</button>` : '');
+  if ($('ciNew')) $('ciNew').onclick = () => newWalkin(q);
   $('ciList').querySelectorAll('[data-ci]').forEach(c => c.onclick = e => {
     if (e.target.closest('[data-fam]')) return;
     const s = A.data.students.find(x => x.id === c.dataset.ci);
+    if (!s.grp && hasGrp() && !s.checkin_at) return pickGrp(s);
     if (s.checkin_at && !confirm(`取消 ${s.name} 的報到？`)) return;
     ciSet([s], !s.checkin_at);
   });
   $('ciList').querySelectorAll('[data-fam]').forEach(b => b.onclick = () => {
     const s = A.data.students.find(x => x.id === b.dataset.fam); ciSet(sibsIn(s).filter(x => !x.checkin_at), true);
   });
+}
+const GRADE_BTNS = ['一年級','二年級','三年級','四年級','五年級','六年級','國一','國二','國三','高中','未分年級'];
+function pickGrp(s) {
+  openModal(`<h4 class="me-h" style="font-size:26px!important">🙋 ${esc(s.name)} 臨時參加</h4><div class="me-sub">${esc(s.class_name)}・分到哪一組？選了就會一起報到</div>
+    <div class="grp-pick">${Object.keys(GRPS).map(k => `<button data-pg="${k}" style="--gc:${GRPS[k]}" class="${CI.grp === k ? 'on' : ''}">${k}組<small>${esc(STAFF[k])}</small></button>`).join('')}</div>
+    <div class="acts" style="margin-top:14px"><button class="mini" id="mCancel">取消</button></div>`);
+  $('modalIn').classList.add('big'); $('mCancel').onclick = closeModal;
+  $('modalIn').querySelectorAll('[data-pg]').forEach(b => b.onclick = async () => {
+    const g = b.dataset.pg; closeModal();
+    try { const r = await rpc('xmas_staff_assign_grp', { p_pw:A.pw, p_id:s.id, p_grp:g, p_by:whoAmI() });
+      Object.assign(s, { grp:r.grp, grp_no:r.grp_no, checkin_at:r.checkin_at || new Date().toISOString() }); A.stale = true; renderCheckin();
+      ciToast(`✔ ${s.name} 分到 ${g} 組 #${r.grp_no}，報到了`, [s]); }
+    catch (e) { alertMsg('沒有存到，請再試一次：' + e.message); }
+  });
+}
+function newWalkin(name) {
+  const st = { name:name || '', grade:'', grp:CI.grp || '' };
+  const draw = () => {
+    openModal(`<h4 class="me-h" style="font-size:26px!important">＋ 新增臨時學生</h4>
+      <label style="font-size:17px">名字</label><input id="wkN" value="${esc(st.name)}" style="font-size:24px;padding:12px;width:100%" placeholder="輸入小朋友名字">
+      <label style="font-size:17px;margin-top:12px;display:block">年級</label>
+      <div class="ci-chips">${GRADE_BTNS.map(g => `<button class="ci-chip ${st.grade === g ? 'on' : ''}" data-wg="${g}">${g}</button>`).join('')}</div>
+      <label style="font-size:17px;margin-top:6px;display:block">分到哪一組</label>
+      <div class="grp-pick">${Object.keys(GRPS).map(k => `<button data-wp="${k}" style="--gc:${GRPS[k]}" class="${st.grp === k ? 'on' : ''}">${k}組<small>${esc(STAFF[k])}</small></button>`).join('')}</div>
+      <div id="wkMsg" style="color:var(--red);margin-top:8px"></div>
+      <div class="acts" style="gap:10px;margin-top:12px"><button class="pbtn sec" id="mCancel" style="flex:1;margin:0">取消</button><button class="pbtn" id="wkOk" style="flex:1;margin:0">✓ 新增並報到</button></div>`);
+    $('modalIn').classList.add('big');
+    $('wkN').oninput = e => st.name = e.target.value;
+    $('modalIn').querySelectorAll('[data-wg]').forEach(b => b.onclick = () => { st.grade = b.dataset.wg; draw(); });
+    $('modalIn').querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { st.grp = b.dataset.wp; draw(); });
+    $('mCancel').onclick = closeModal;
+    $('wkOk').onclick = async () => {
+      const n = st.name.trim();
+      if (!n) return $('wkMsg').textContent = '請輸入名字';
+      if (!st.grp) return $('wkMsg').textContent = '請選組別';
+      try { const r = await rpc('xmas_staff_add_walkin', { p_pw:A.pw, p_name:n, p_grade:st.grade || '未分年級', p_grp:st.grp, p_by:whoAmI() });
+        if (!r.ok) return $('wkMsg').textContent = '沒有存到，請再試一次';
+        A.data.students.push({ id:r.id, name:n, class_name:st.grade || '未分年級', care_class:'', eng_class:'', family_id:null, attend:null, grp:r.grp, grp_no:r.grp_no, checkin_at:new Date().toISOString() });
+        closeModal(); CI.q = ''; A.stale = true; renderCheckin(); ciToast(`✔ ${n} 新增到 ${st.grp} 組 #${r.grp_no}，報到了`, []); }
+      catch (e) { $('wkMsg').textContent = '沒有存到：' + e.message; }
+    };
+  };
+  draw();
 }
 const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 async function ciSet(ss, on) {
@@ -1201,8 +1258,8 @@ async function ciSet(ss, on) {
 function ciToast(msg, ss) {
   document.querySelector('.ci-toast')?.remove(); clearTimeout(CI.toastT);
   const d = document.createElement('div'); d.className = 'ci-toast';
-  d.innerHTML = `<span>${esc(msg)}</span><button>復原</button>`;
-  d.querySelector('button').onclick = () => { d.remove(); ciSet(ss, false); };
+  d.innerHTML = `<span>${esc(msg)}</span>${ss.length ? '<button>復原</button>' : ''}`;
+  if (ss.length) d.querySelector('button').onclick = () => { d.remove(); ciSet(ss, false); };
   document.body.appendChild(d); CI.toastT = setTimeout(() => d.remove(), 3500);
   const q = $('ciQ'); if (q && CI.q) { q.value = ''; CI.q = ''; renderCiList(); q.focus(); }
 }
