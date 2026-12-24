@@ -241,8 +241,8 @@ details.cgroup>summary .sp{flex:1}
 .modal .in.wide{max-width:720px}
 .ci-gtabs{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;margin-bottom:16px}
 .ci-gtabs button{border:3px solid var(--gc);background:#fff;color:var(--gc);border-radius:16px;padding:12px 10px;font-size:28px;font-weight:900;cursor:pointer;line-height:1.1}
-.ci-gtabs button .tn{font-size:19px;font-weight:800;white-space:nowrap}
-@media (max-width:1000px){.ci-gtabs button .tn{display:block;font-size:16px;margin-top:2px}}
+.ci-gtabs button .tn{font-size:26px;font-weight:800;white-space:nowrap;margin-left:12px}
+@media (max-width:1000px){.ci-gtabs button .tn{display:block;font-size:21px;margin:4px 0 0}}
 .ci-gtabs button small{display:block;font-size:15px;font-weight:700;opacity:.85;margin-top:2px}
 .ci-gtabs button.on{background:var(--gc);color:#fff}
 .ci-gtabs button[data-grp=""]{font-size:18px;padding:12px 18px}
@@ -996,7 +996,7 @@ function renderCheckin() {
   const gs = Object.keys(byG).sort((a, b) => sortNames('class_name', a, b));
   const gc = k => { const l = A.data.students.filter(s => s.grp === k); return `${l.filter(s => s.checkin_at).length}/${l.length}`; };
   box.innerHTML = `
-    ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<span class="tn">（${esc(STAFF[k])}）</span><small>${gc(k)}</small></button>`).join('')}
+    ${G ? `<div class="ci-gtabs">${Object.keys(GRPS).map(k => `<button data-grp="${k}" class="${CI.grp === k ? 'on' : ''}" style="--gc:${GRPS[k]}">${k}組<span class="tn">${esc(STAFF[k])}</span><small>${gc(k)}</small></button>`).join('')}
       <button data-grp="" class="${CI.grp ? '' : 'on'}" style="--gc:#6d4c41">全部</button></div>` : ''}
     ${G ? (CI.grp ? ''
       : `<div class="ci-staffall">${STAFF_ROLES.map(([r, n]) => `<div><b>${r}</b>${esc(n)}</div>`).join('')}</div>`) : ''}
