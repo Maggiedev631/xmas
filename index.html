@@ -283,6 +283,13 @@ html,body{max-width:100%;overflow-x:hidden}
 .g-nm{flex:1;min-width:220px;font-size:19px}
 .g-q{display:inline-block;margin-left:8px;background:#fff1cc;color:#7a4a00;border-radius:8px;padding:1px 8px;font-size:15px;font-weight:700}
 .g-ps{display:flex;gap:8px;flex-wrap:wrap}
+.g-x{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);padding-top:8px}
+.gz{border:2px dashed #c9b89f;background:#fff;color:#7a6a5a;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:700;cursor:pointer}
+.gz.set{border-style:solid;border-color:#2471A3;color:#2471A3;background:#eef5fb}
+.gt{margin-left:auto;border:2px solid #e3a93b;background:#fff8e6;color:#8a5a00;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:800;cursor:pointer}
+.gt.ret{border-color:#2f9e66;background:#3fbf7f;color:#fff}
+.gh-on{margin-left:auto;background:#fff1cc;color:#7a4a00;border-radius:10px;padding:6px 10px;font-size:16px;font-weight:800}
+.gh-on + .gt{margin-left:0}
 .gp{min-width:112px;border:2.5px solid #e0d4c4;background:#fbf7f1;color:#8a7a6a;border-radius:12px;padding:8px 10px;font-size:18px;font-weight:800;cursor:pointer;line-height:1.15}
 .gp small{display:block;font-size:12px;font-weight:600}
 .gp.ok{background:#3fbf7f;border-color:#2f9e66;color:#fff}
@@ -629,6 +636,7 @@ const mock = (() => {
   const accepting = () => settings.is_open && (!settings.deadline || Date.now() <= new Date(settings.deadline).getTime());
   const admin = p => { if (p !== pw) throw new Error('unauthorized'); };
   const staff = p => { if (p !== pw && p !== 'demoteam') throw new Error('unauthorized'); };
+  const zones = ['Truss後方','音控台','燈光控制處','櫃檯','司令台'];
   const mlog = [], L = (who, kind, item, action) => mlog.push({ at:new Date().toISOString(), who, kind, item, action });
   const gear = [['01 餅乾與餐盒','餅乾禮品（幸福商行購買）','10 箱'],['01 餅乾與餐盒','麵包餐盒（中寮）','200 盒'],['02 交通管制','LED 交通指揮棒','2 大 3 小'],['02 交通管制','活動指引牌',''],['03 營火與安全','營火架','1 座'],['03 營火與安全','急救箱','']]
     .map(([sec, name, qty], i) => ({ id:900 + i, sort:i, sec, name, qty, note:'' }));
@@ -671,6 +679,11 @@ const mock = (() => {
       case 'xmas_staff_gear_delete': staff(a.p_pw); gear.splice(gear.findIndex(x => x.id === a.p_id), 1); return { ok:true };
       case 'xmas_admin_set_staff_pw': admin(a.p_pw); return { ok:true };
       case 'xmas_admin_log': admin(a.p_pw); return mlog.slice().reverse();
+      case 'xmas_staff_zones': staff(a.p_pw); return zones.slice();
+      case 'xmas_staff_zones_save': staff(a.p_pw); zones.splice(0, zones.length, ...a.p_zones); return { ok:true };
+      case 'xmas_staff_zone_rename': staff(a.p_pw); gear.forEach(g => { if (g.zone === a.p_old) g.zone = a.p_new; }); return { ok:true };
+      case 'xmas_staff_gear_zone': { staff(a.p_pw); const g = gear.find(x => x.id === a.p_id); g.zone = a.p_zone; L(a.p_by, '器材', g.name, '放到集中區：' + a.p_zone); return { ok:true }; }
+      case 'xmas_staff_gear_take': { staff(a.p_pw); const g = gear.find(x => x.id === a.p_id); g.holder = a.p_take ? a.p_by : null; g.holder_at = a.p_take ? now() : null; L(a.p_by, '器材', g.name, a.p_take ? '取走' : '歸還'); return { ok:true }; }
       case 'xmas_admin_data': admin(a.p_pw);
         return { settings:{ ...settings }, students: students.map(s => ({ ...s, ...(replies[s.id] || { attend:null, adults:null, kids:null, reason:null, source:null, submitted_at:null, updated_at:null }) })) };
       case 'xmas_admin_save_settings': admin(a.p_pw);
@@ -886,6 +899,7 @@ async function loadAdmin() {
       A.data = await rpc('xmas_admin_data', { p_pw:A.pw });
       try { A.data.gear = await rpc('xmas_staff_gear', { p_pw:A.pw }); } catch (e) { A.data.gear = null; }
     }
+    try { A.data.zones = await rpc('xmas_staff_zones', { p_pw:A.pw }); } catch (e) { A.data.zones = null; }
   } catch (e) {
     if (/unauthorized/.test(e.message) && A.team) return false;
     if (/unauthorized/.test(e.message)) { ss.del('xmas_pw'); $('aApp').hidden = true; $('aLogin').hidden = false; return false; }
@@ -1173,7 +1187,7 @@ function ciPoll() {
 
 /* ---------- 器材清點 ---------- */
 const GS = [['go','🚚 去程'],['setup','🔧 架設好'],['back','📦 回程']];
-const GR = { stage:'', only:false, timer:null, edit:false };
+const GR = { stage:'', only:false, timer:null, edit:false, view:'sec' };
 const me = () => { try { return localStorage.getItem('xmas_me') || ''; } catch (e) { return ''; } };
 const STAFF_NAMES = [...new Set([...Object.values(STAFF), ...STAFF_ROLES.map(r => r[1])].join('、').split('、').map(s => s.trim()).filter(Boolean))];
 const ADMINS = ['Maggie', '意晴'];
@@ -1192,6 +1206,8 @@ function pickMe(then, must) {
   const set = n => { n = n.trim(); if (!n) return; save(n); closeModal(); renderGear(); then && then(n); };
   $('modalIn').querySelectorAll('[data-me]').forEach(b => b.onclick = () => {
     const n = b.dataset.me;
+    if (!ADMINS.includes(n) && A.role === 'admin') {
+      save(n); A.role = 'staff'; ss.del('xmas_pw'); ss.del('xmas_role'); closeModal(); loadAdmin(); return; }
     if (!ADMINS.includes(n) || A.role === 'admin') return set(n);
     const sp = ss.get('xmas_pw');
     if (sp && ss.get('xmas_role') === 'admin') { save(n); A.pw = sp; A.role = 'admin'; A.team = false; closeModal(); history.replaceState(null, '', '#admin'); loadAdmin(); return; }
@@ -1220,28 +1236,49 @@ function renderGear() {
   const box = $('tGear'); if (!box || !A.data) return;
   const G = A.data.gear;
   if (!G) { box.innerHTML = '<p class="hint" style="font-size:18px">器材清單還沒建立：請先到 Supabase 執行 update_staff_gear.sql</p>'; return; }
-  const cnt = k => G.filter(g => g[k + '_at']).length;
+  const cnt = k => G.filter(g => g[k + '_at']).length, Z = A.data.zones;
   const secs = [...new Set(G.slice().sort((a, b) => a.sec.localeCompare(b.sec, 'zh-Hant') || a.sort - b.sort || a.id - b.id).map(g => g.sec))];
+  const view = GR.edit || !Z ? 'sec' : GR.view;
+  const groupOf = g => view === 'zone' ? (g.zone || '（還沒放集中區）') : view === 'held' ? (g.holder ? '🙋 ' + g.holder : null) : g.sec;
+  const groups = view === 'zone' ? [...Z, ...new Set(G.map(g => g.zone).filter(z => z && !Z.includes(z))), '（還沒放集中區）']
+    : view === 'held' ? [...new Set(G.filter(g => g.holder).map(g => '🙋 ' + g.holder))].sort() : secs;
   const show = g => !GR.only || (GR.stage ? !g[GR.stage + '_at'] : GS.some(([k]) => !g[k + '_at']));
   const pill = (g, k, l) => { const at = g[k + '_at'];
     return `<button class="gp ${at ? 'ok' : ''}" data-gm="${g.id}" data-st="${k}">${at ? '✔ ' : ''}${l.slice(2)}${at ? `<small>${esc(g[k + '_by'] || '')} ${esc(hm(at))}</small>` : '<small>未完成</small>'}</button>`; };
   box.innerHTML = `
     <div class="g-top">${GS.map(([k, l]) => `<button class="g-sum ${GR.stage === k ? 'on' : ''}" data-gs="${k}"><b>${l}</b><span>${cnt(k)} / ${G.length}</span><i style="width:${G.length ? cnt(k) / G.length * 100 : 0}%"></i></button>`).join('')}
       <button class="g-sum all ${GR.stage ? '' : 'on'}" data-gs=""><b>三個都看</b></button></div>
-    <div class="ci-opts"><div class="seg" id="gOnly"><button data-v="0" class="${GR.only ? '' : 'on'}">全部項目</button><button data-v="1" class="${GR.only ? 'on' : ''}">只看未完成</button></div>
+    <div class="ci-opts"><div class="seg" id="gView"><button data-v="sec" class="${GR.view === 'sec' ? 'on' : ''}">依分類</button>${Z ? `<button data-v="zone" class="${GR.view === 'zone' ? 'on' : ''}">📍 依集中區</button><button data-v="held" class="${GR.view === 'held' ? 'on' : ''}">🙋 拿走中（${G.filter(g => g.holder).length}）</button>` : ''}</div>
+      <div class="seg" id="gOnly"><button data-v="0" class="${GR.only ? '' : 'on'}">全部項目</button><button data-v="1" class="${GR.only ? 'on' : ''}">只看未完成</button></div>
       <span class="hint" style="margin:0">我是：<b>${esc(me() || '（還沒填）')}</b> <a href="#" id="gMe">改</a></span><span class="sp"></span>
       <button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
-    ${secs.map(sec => { const items = G.filter(g => g.sec === sec).sort((a, b) => a.sort - b.sort || a.id - b.id), vis = items.filter(show);
-      if (!vis.length && !GR.edit) return '';
+    ${view === 'held' && !groups.length ? '<p class="hint" style="font-size:18px">目前沒有人拿走器材 👍</p>' : ''}
+    ${groups.map(sec => { const items = G.filter(g => groupOf(g) === sec).sort((a, b) => a.sec.localeCompare(b.sec, 'zh-Hant') || a.sort - b.sort || a.id - b.id), vis = items.filter(show);
+      if (!vis.length && !GR.edit && !(view === 'zone' && Z.includes(sec))) return '';
       const done = GR.stage ? items.filter(g => g[GR.stage + '_at']).length : items.filter(g => GS.every(([k]) => g[k + '_at'])).length;
       return `<div class="g-sec"><div class="ci-gh">${esc(sec)}<small>${GR.stage ? '' : '三關都完成 '}${done} / ${items.length}</small>${GR.edit ? `<span class="sp"></span><button class="mini" data-gadd="${esc(sec)}">＋ 新增</button>` : ''}</div>
         ${vis.map(g => `<div class="g-row ${GS.every(([k]) => g[k + '_at']) ? 'done' : ''}">
-          <div class="g-nm"><b>${esc(g.name)}</b>${g.qty ? `<span class="g-q">${esc(g.qty)}</span>` : ''}${g.note ? `<div class="hint" style="margin:2px 0 0">${esc(g.note)}</div>` : ''}</div>
+          <div class="g-nm"><b>${esc(g.name)}</b>${g.qty ? `<span class="g-q">${esc(g.qty)}</span>` : ''}${view !== 'sec' ? `<span class="hint" style="margin:0 0 0 6px">${esc(g.sec)}</span>` : ''}${g.note ? `<div class="hint" style="margin:2px 0 0">${esc(g.note)}</div>` : ''}</div>
           <div class="g-ps">${GR.edit ? `<button class="mini" data-ged="${g.id}">✏️ 修改</button><button class="mini" data-gdel="${g.id}" style="color:var(--red)">刪除</button>`
-            : (GR.stage ? GS.filter(([k]) => k === GR.stage) : GS).map(([k, l]) => pill(g, k, l)).join('')}</div></div>`).join('')}</div>`; }).join('')}
-    ${GR.edit ? '<button class="pbtn sec" id="gAddSec" style="margin-top:14px">＋ 新增一個分類</button>' : ''}`;
+            : (GR.stage ? GS.filter(([k]) => k === GR.stage) : GS).map(([k, l]) => pill(g, k, l)).join('')}</div>
+          ${Z && !GR.edit ? `<div class="g-x"><button class="gz ${g.zone ? 'set' : ''}" data-gz="${g.id}">📍 ${esc(g.zone || '選集中區')}</button>
+            ${g.holder ? `<span class="gh-on">🙋 ${esc(g.holder)} 拿走中 <small>${esc(hm(g.holder_at))}</small></span><button class="gt ret" data-gt="${g.id}" data-v="0">✓ 歸還</button>`
+              : `<button class="gt" data-gt="${g.id}" data-v="1">✋ 我要取走</button>`}</div>` : ''}</div>`).join('')}
+        ${view === 'zone' && !vis.length ? '<div class="hint" style="margin:0 0 10px 4px">（這裡還沒有東西）</div>' : ''}</div>`; }).join('')}
+    ${GR.edit ? `<button class="pbtn sec" id="gAddSec" style="margin-top:14px">＋ 新增一個分類</button>${Z ? '<button class="pbtn sec" id="gZones" style="margin-top:10px">📍 管理集中區（新增／改名／刪除）</button>' : ''}` : ''}`;
   box.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { GR.stage = b.dataset.gs; renderGear(); });
   $('gOnly').querySelectorAll('button').forEach(b => b.onclick = () => { GR.only = b.dataset.v === '1'; renderGear(); });
+  $('gView').querySelectorAll('button').forEach(b => b.onclick = () => { GR.view = b.dataset.v; renderGear(); });
+  box.querySelectorAll('[data-gz]').forEach(b => b.onclick = () => { const who = askMe(false, () => {}); if (who) pickZone(G.find(x => x.id === +b.dataset.gz)); });
+  box.querySelectorAll('[data-gt]').forEach(b => b.onclick = async () => {
+    const g = G.find(x => x.id === +b.dataset.gt), take = b.dataset.v === '1';
+    const who = askMe(false, () => {}); if (!who) return;
+    if (!take && g.holder !== who && !confirm(`「${g.name}」目前在 ${g.holder} 那裡，確定歸還了嗎？`)) return;
+    const old = [g.holder, g.holder_at]; g.holder = take ? who : null; g.holder_at = take ? new Date().toISOString() : null; renderGear();
+    try { await rpc('xmas_staff_gear_take', { p_pw:A.pw, p_id:g.id, p_take:take, p_by:who }); }
+    catch (e) { [g.holder, g.holder_at] = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); }
+  });
+  if ($('gZones')) $('gZones').onclick = manageZones;
   $('gMe').onclick = e => { e.preventDefault(); pickMe(); };
   $('gEdit').onclick = () => { GR.edit = !GR.edit; renderGear(); };
   box.querySelectorAll('[data-gm]').forEach(b => b.onclick = async () => {
@@ -1275,7 +1312,43 @@ function renderGear() {
   });
   gearPoll();
 }
-async function gearReload() { try { A.data.gear = await rpc('xmas_staff_gear', { p_pw:A.pw }); renderGear(); } catch (e) {} }
+function pickZone(g) {
+  const Z = A.data.zones || [];
+  openModal(`<h4 class="me-h" style="font-size:24px!important">📍 「${esc(g.name)}」放到哪個集中區？</h4>
+    <div class="me-grid">${Z.map(z => `<button class="me-b ${g.zone === z ? 'last' : ''}" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>
+    <div class="acts" style="margin-top:16px"><button class="mini" id="zNone">不放集中區</button><button class="mini" id="mCancel">取消</button></div>`);
+  $('modalIn').classList.add('big');
+  const go = async z => { closeModal(); const old = g.zone; g.zone = z; renderGear();
+    try { await rpc('xmas_staff_gear_zone', { p_pw:A.pw, p_id:g.id, p_zone:z, p_by:whoAmI() }); }
+    catch (e) { g.zone = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); } };
+  $('modalIn').querySelectorAll('[data-z]').forEach(b => b.onclick = () => go(b.dataset.z));
+  $('zNone').onclick = () => go(''); $('mCancel').onclick = closeModal;
+}
+function manageZones() {
+  const Z = (A.data.zones || []).slice();
+  const draw = () => {
+    openModal(`<h4>📍 管理集中區</h4><div class="hint" style="margin:0 0 10px">直接改名字、按 ✕ 刪除、按 ＋ 新增，最後按「儲存」</div>
+      ${Z.map((z, i) => `<div style="display:flex;gap:8px;margin-bottom:8px"><input data-zi="${i}" value="${esc(z.cur)}" style="flex:1;font-size:19px;padding:10px"><button class="mini" data-zd="${i}" style="color:var(--red)">✕</button></div>`).join('')}
+      <button class="mini" id="zAdd">＋ 新增集中區</button>
+      <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="zSave">儲存</button></div>`);
+    $('modalIn').querySelectorAll('[data-zi]').forEach(i => i.oninput = () => Z[+i.dataset.zi].cur = i.value);
+    $('modalIn').querySelectorAll('[data-zd]').forEach(b => b.onclick = () => { Z.splice(+b.dataset.zd, 1); draw(); });
+    $('zAdd').onclick = () => { Z.push({ old:null, cur:'' }); draw(); $('modalIn').querySelector(`[data-zi="${Z.length - 1}"]`).focus(); };
+    $('mCancel').onclick = closeModal;
+    $('zSave').onclick = async () => {
+      const list = Z.map(z => ({ ...z, cur:z.cur.trim() })).filter(z => z.cur);
+      try {
+        for (const z of list) if (z.old && z.old !== z.cur) await rpc('xmas_staff_zone_rename', { p_pw:A.pw, p_old:z.old, p_new:z.cur, p_by:whoAmI() });
+        await rpc('xmas_staff_zones_save', { p_pw:A.pw, p_zones:[...new Set(list.map(z => z.cur))], p_by:whoAmI() });
+        closeModal(); await gearReload();
+      } catch (e) { alertMsg('沒有存到：' + e.message); }
+    };
+  };
+  Z.forEach((z, i) => Z[i] = { old:z, cur:z }); draw();
+}
+async function gearReload() {
+  try { const [g, z] = await Promise.all([rpc('xmas_staff_gear', { p_pw:A.pw }), rpc('xmas_staff_zones', { p_pw:A.pw }).catch(() => A.data.zones)]);
+    A.data.gear = g; A.data.zones = z; renderGear(); } catch (e) {} }
 function gearPoll() {
   if (GR.timer) return;
   GR.timer = setInterval(() => { if (A.tab === 'gear' && !document.hidden && A.pw && !GR.edit && $('modal').hidden) gearReload(); }, 8000);
