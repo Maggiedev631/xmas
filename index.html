@@ -313,6 +313,8 @@ html,body{max-width:100%;overflow-x:hidden}
 .g-x{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);padding-top:8px}
 .gz{border:2px dashed #c9b89f;background:#fff;color:#7a6a5a;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:700;cursor:pointer}
 .gz.set{border-style:solid;border-color:#2471A3;color:#2471A3;background:#eef5fb}
+.gn{border:2px dashed #c9b89f;background:#fff;color:#7a6a5a;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:700;cursor:pointer;max-width:100%;text-align:left;white-space:normal}
+.gn.set{border-style:solid;border-color:#b8860b;color:#6b4e00;background:#fff8e1}
 .gt{margin-left:auto;border:2px solid #e3a93b;background:#fff8e6;color:#8a5a00;border-radius:10px;padding:7px 12px;font-size:16px;font-weight:800;cursor:pointer}
 .gt.ret{border-color:#2f9e66;background:#3fbf7f;color:#fff}
 .gh-on{margin-left:auto;background:#fff1cc;color:#7a4a00;border-radius:10px;padding:6px 10px;font-size:16px;font-weight:800}
@@ -1363,10 +1365,11 @@ function renderGear() {
       const done = GR.stage ? items.filter(g => g[GR.stage + '_at']).length : items.filter(g => GS.every(([k]) => g[k + '_at'])).length;
       return `<div class="g-sec"><div class="ci-gh">${esc(sec)}<small>${GR.stage ? '' : '三關都完成 '}${done} / ${items.length}</small>${GR.edit ? `<span class="sp"></span><button class="mini" data-gadd="${esc(sec)}">＋ 新增</button>` : ''}</div>
         ${vis.map(g => `<div class="g-row ${GS.every(([k]) => g[k + '_at']) ? 'done' : ''}">
-          <div class="g-nm"><b>${esc(g.name)}</b>${g.qty ? `<span class="g-q">${esc(g.qty)}</span>` : ''}${view !== 'sec' ? `<span class="hint" style="margin:0 0 0 6px">${esc(g.sec)}</span>` : ''}${g.note ? `<div class="hint" style="margin:2px 0 0">${esc(g.note)}</div>` : ''}</div>
+          <div class="g-nm"><b>${esc(g.name)}</b>${g.qty ? `<span class="g-q">${esc(g.qty)}</span>` : ''}${view !== 'sec' ? `<span class="hint" style="margin:0 0 0 6px">${esc(g.sec)}</span>` : ''}${g.note && (GR.edit || !Z) ? `<div class="hint" style="margin:2px 0 0">${esc(g.note)}</div>` : ''}</div>
           <div class="g-ps">${GR.edit ? `<button class="mini" data-ged="${g.id}">✏️ 修改</button><button class="mini" data-gdel="${g.id}" style="color:var(--red)">刪除</button>`
             : (GR.stage ? GS.filter(([k]) => k === GR.stage) : GS).map(([k, l]) => pill(g, k, l)).join('')}</div>
           ${Z && !GR.edit ? `<div class="g-x"><button class="gz ${g.zone ? 'set' : ''}" data-gz="${g.id}">📍 ${esc(g.zone || '選集中區')}</button>
+            <button class="gn ${g.note ? 'set' : ''}" data-gn="${g.id}">📝 ${g.note ? esc(g.note) : '加備註'}</button>
             ${g.holder ? `<span class="gh-on">🙋 ${esc(g.holder)} 拿走中 <small>${esc(hm(g.holder_at))}</small></span><button class="gt ret" data-gt="${g.id}" data-v="0">✓ 歸還</button>`
               : `<button class="gt" data-gt="${g.id}" data-v="1">✋ 我要取走</button>`}</div>` : ''}</div>`).join('')}
         ${view === 'zone' && !vis.length ? '<div class="hint" style="margin:0 0 10px 4px">（這裡還沒有東西）</div>' : ''}</div>`; }).join('')}
@@ -1384,6 +1387,17 @@ function renderGear() {
     catch (e) { [g.holder, g.holder_at] = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); }
   });
   if ($('gZones')) $('gZones').onclick = manageZones;
+  box.querySelectorAll('[data-gn]').forEach(b => b.onclick = () => {
+    const g = G.find(x => x.id === +b.dataset.gn); const who = askMe(false, () => {}); if (!who) return;
+    openModal(`<h4>📝 備註：${esc(g.name)}</h4>
+      <textarea id="gnT" rows="4" style="width:100%;font-size:19px;padding:10px" placeholder="例：放在司令台左邊、還缺 2 個、Jackie 負責">${esc(g.note || '')}</textarea>
+      <div class="acts"><button class="mini" id="gnClr" style="color:var(--red)">清除</button><span class="sp"></span><button class="mini" id="mCancel">取消</button><button class="mini pri" id="gnOk">儲存</button></div>`);
+    setTimeout(() => $('gnT').focus(), 50);
+    const save = async v => { closeModal(); const old = g.note; g.note = v; renderGear();
+      try { await rpc('xmas_staff_gear_save', { p_pw:A.pw, p_id:g.id, p_sec:g.sec, p_name:g.name, p_qty:g.qty, p_note:v, p_by:who }); }
+      catch (e) { g.note = old; renderGear(); alertMsg('沒有存到，請再試一次：' + e.message); } };
+    $('mCancel').onclick = closeModal; $('gnOk').onclick = () => save($('gnT').value.trim().slice(0, 200)); $('gnClr').onclick = () => save('');
+  });
   $('gMe').onclick = e => { e.preventDefault(); pickMe(); };
   $('gEdit').onclick = () => { GR.edit = !GR.edit; renderGear(); };
   box.querySelectorAll('[data-gm]').forEach(b => b.onclick = async () => {
