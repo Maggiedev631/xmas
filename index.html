@@ -243,6 +243,15 @@ details.cgroup>summary .sp{flex:1}
 .ci-gtabs button{border:3px solid var(--gc);background:#fff;color:var(--gc);border-radius:16px;padding:12px 10px;font-size:28px;font-weight:900;cursor:pointer;line-height:1.1}
 .ci-gtabs button .tn{font-size:26px;font-weight:800;white-space:nowrap;margin-left:12px}
 @media (max-width:1000px){.ci-gtabs button .tn{display:block;font-size:21px;margin:4px 0 0}}
+@media (max-width:640px){
+  .ci-gtabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .ci-gtabs button{font-size:24px;padding:10px 4px;border-radius:14px;min-width:0}
+  .ci-gtabs button .tn{font-size:15px;white-space:normal;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+  .ci-gtabs button[data-grp=""]{grid-column:1/-1;font-size:17px;padding:8px}
+  .ci-big{font-size:30px}
+  .ci-search{font-size:20px!important}
+}
+html,body{max-width:100%;overflow-x:hidden}
 .ci-gtabs button small{display:block;font-size:15px;font-weight:700;opacity:.85;margin-top:2px}
 .ci-gtabs button.on{background:var(--gc);color:#fff}
 .ci-gtabs button[data-grp=""]{font-size:18px;padding:12px 18px}
@@ -277,7 +286,7 @@ details.cgroup>summary .sp{flex:1}
 .gp{min-width:112px;border:2.5px solid #e0d4c4;background:#fbf7f1;color:#8a7a6a;border-radius:12px;padding:8px 10px;font-size:18px;font-weight:800;cursor:pointer;line-height:1.15}
 .gp small{display:block;font-size:12px;font-weight:600}
 .gp.ok{background:#3fbf7f;border-color:#2f9e66;color:#fff}
-@media (max-width:700px){.g-top{grid-template-columns:repeat(3,1fr)}.g-sum.all{grid-column:1/-1}.gp{min-width:0;flex:1}}
+@media (max-width:700px){.g-sum b{font-size:16px;white-space:nowrap}.g-sum span{font-size:22px}.g-top{grid-template-columns:repeat(3,minmax(0,1fr))}.g-sum.all{grid-column:1/-1}.gp{min-width:0;flex:1}}
 .ci-no{display:inline-block;color:#fff;font-weight:800;font-size:14px;border-radius:8px;padding:1px 8px;margin-bottom:4px}
 .ci-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
 .ci-big{font-size:40px;font-weight:800;color:#1e7b4a;line-height:1}
