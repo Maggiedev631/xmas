@@ -1410,19 +1410,40 @@ function renderGear() {
     catch (e) { [g[k + '_at'], g[k + '_by']] = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); }
   });
   const editItem = (g, sec) => {
-    openModal(`<h4>${g ? '修改項目' : '新增項目'}</h4>
+    const st = { zone:g ? g.zone || '' : '', stages:new Set(g ? GS.filter(([k]) => g[k + '_at']).map(([k]) => k) : []), take:!!(g && g.holder) };
+    const orig = { zone:st.zone, stages:new Set(st.stages), take:st.take };
+    openModal(`<h4>${g ? '修改項目' : '新增器材'}</h4>
       <label>分類</label><div class="ci-chips" style="margin:2px 0 6px">${secs.map(s => `<button type="button" class="ci-chip ${(g ? g.sec : sec) === s ? 'on' : ''}" data-gsec="${esc(s)}" style="font-size:14px;padding:6px 10px">${esc(s)}</button>`).join('')}</div>
       <input id="geSec" value="${esc(g ? g.sec : sec)}" placeholder="或輸入新的分類名稱">
       <label>器材名稱</label><input id="geName" value="${esc(g ? g.name : '')}">
       <label>數量</label><input id="geQty" value="${esc(g ? g.qty : '')}" placeholder="例：3 座、10 箱">
-      <label>備註</label><input id="geNote" value="${esc(g ? g.note : '')}" placeholder="例：誰負責、放哪裡">
+      ${Z ? `<label>📍 集中區</label><div class="ci-chips" style="margin:2px 0 6px">${['', ...Z].map(z => `<button type="button" class="ci-chip ${st.zone === z ? 'on' : ''}" data-gez="${esc(z)}" style="font-size:14px;padding:6px 10px">${z ? esc(z) : '不放'}</button>`).join('')}</div>` : ''}
+      <label>已完成</label><div class="ci-chips" style="margin:2px 0 6px">${GS.map(([k, l]) => `<button type="button" class="ci-chip ${st.stages.has(k) ? 'on' : ''}" data-ges="${k}" style="font-size:14px;padding:6px 10px">${l}</button>`).join('')}
+        ${Z ? `<button type="button" class="ci-chip ${st.take ? 'on' : ''}" id="geTake" style="font-size:14px;padding:6px 10px">✋ 我拿走了</button>` : ''}</div>
+      <label>📝 備註</label><input id="geNote" value="${esc(g ? g.note : '')}" placeholder="例：誰負責、放哪裡">
       <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="geOk">儲存</button></div>`);
     $('mCancel').onclick = closeModal;
     $('modalIn').querySelectorAll('[data-gsec]').forEach(b => b.onclick = () => { $('geSec').value = b.dataset.gsec; $('modalIn').querySelectorAll('[data-gsec]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('modalIn').querySelectorAll('[data-gez]').forEach(b => b.onclick = () => { st.zone = b.dataset.gez; $('modalIn').querySelectorAll('[data-gez]').forEach(x => x.classList.toggle('on', x === b)); });
+    $('modalIn').querySelectorAll('[data-ges]').forEach(b => b.onclick = () => { const k = b.dataset.ges; st.stages.has(k) ? st.stages.delete(k) : st.stages.add(k); b.classList.toggle('on', st.stages.has(k)); });
+    if ($('geTake')) $('geTake').onclick = () => { st.take = !st.take; $('geTake').classList.toggle('on', st.take); };
     setTimeout(() => $('geName')?.focus(), 50);
     $('geOk').onclick = async () => {
-      const r = await rpc('xmas_staff_gear_save', { p_pw:A.pw, p_id:g ? g.id : null, p_sec:$('geSec').value.trim(), p_name:$('geName').value.trim(), p_qty:$('geQty').value.trim(), p_note:$('geNote').value.trim(), p_by:whoAmI() }).catch(e => alertMsg(e.message));
-      if (r && r.ok) { GR.lastSec = $('geSec').value.trim(); closeModal(); await gearReload(); } else if (r) alertMsg('請填器材名稱');
+      const name = $('geName').value.trim(), secV = $('geSec').value.trim(), who = whoAmI();
+      if (!name) return alertMsg('請填器材名稱');
+      $('geOk').disabled = true;
+      try {
+        const r = await rpc('xmas_staff_gear_save', { p_pw:A.pw, p_id:g ? g.id : null, p_sec:secV, p_name:name, p_qty:$('geQty').value.trim(), p_note:$('geNote').value.trim(), p_by:who });
+        if (!r || !r.ok) throw new Error('沒有存到');
+        let id = g ? g.id : null;
+        if (!id) { const list = await rpc('xmas_staff_gear', { p_pw:A.pw }); id = Math.max(...list.filter(x => x.name === name && x.sec === secV).map(x => x.id)); }
+        if (id && isFinite(id)) {
+          if (Z && st.zone !== orig.zone) await rpc('xmas_staff_gear_zone', { p_pw:A.pw, p_id:id, p_zone:st.zone, p_by:who });
+          for (const [k] of GS) if (st.stages.has(k) !== orig.stages.has(k)) await rpc('xmas_staff_gear_mark', { p_pw:A.pw, p_id:id, p_stage:k, p_on:st.stages.has(k), p_by:who });
+          if (Z && st.take !== orig.take) await rpc('xmas_staff_gear_take', { p_pw:A.pw, p_id:id, p_take:st.take, p_by:who });
+        }
+        GR.lastSec = secV; closeModal(); await gearReload();
+      } catch (e) { $('geOk').disabled = false; alertMsg('沒有存到，請再試一次：' + e.message); }
     };
   };
   box.querySelectorAll('[data-ged]').forEach(b => b.onclick = () => editItem(G.find(x => x.id === +b.dataset.ged)));
