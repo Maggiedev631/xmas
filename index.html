@@ -251,6 +251,22 @@ details.cgroup>summary .sp{flex:1}
 .ci-staffall{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:-4px 0 16px}
 .ci-staffall div{border-left:5px solid var(--gc,#b8a690);background:#fffaf2;border-radius:10px;padding:8px 12px;font-size:16px}
 .ci-staffall b{display:block;font-size:14px;color:var(--gc,#7a6a5a)}
+.g-top{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;margin-bottom:14px}
+.g-sum{position:relative;overflow:hidden;border:2.5px solid var(--line);background:#fff;border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.g-sum b{display:block;font-size:20px}.g-sum span{font-size:24px;font-weight:800;color:#1e7b4a}
+.g-sum i{position:absolute;left:0;bottom:0;height:6px;background:#3fbf7f}
+.g-sum.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.g-sum.all{display:flex;align-items:center;justify-content:center}.g-sum.all b{font-size:16px}
+.g-sec{margin-bottom:6px}
+.g-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.g-row.done{background:#eefaf3;border-color:#9fdcbc}
+.g-nm{flex:1;min-width:220px;font-size:19px}
+.g-q{display:inline-block;margin-left:8px;background:#fff1cc;color:#7a4a00;border-radius:8px;padding:1px 8px;font-size:15px;font-weight:700}
+.g-ps{display:flex;gap:8px;flex-wrap:wrap}
+.gp{min-width:112px;border:2.5px solid #e0d4c4;background:#fbf7f1;color:#8a7a6a;border-radius:12px;padding:8px 10px;font-size:18px;font-weight:800;cursor:pointer;line-height:1.15}
+.gp small{display:block;font-size:12px;font-weight:600}
+.gp.ok{background:#3fbf7f;border-color:#2f9e66;color:#fff}
+@media (max-width:700px){.g-top{grid-template-columns:repeat(3,1fr)}.g-sum.all{grid-column:1/-1}.gp{min-width:0;flex:1}}
 .ci-no{display:inline-block;color:#fff;font-weight:800;font-size:14px;border-radius:8px;padding:1px 8px;margin-bottom:4px}
 .ci-top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
 .ci-big{font-size:40px;font-weight:800;color:#1e7b4a;line-height:1}
@@ -467,6 +483,7 @@ details.cgroup>summary .sp{flex:1}
     <div class="tabs">
       <button class="tab on" data-t="stats">📊 統計</button>
       <button class="tab" data-t="checkin">✅ 當天報到</button>
+      <button class="tab" data-t="gear">📦 器材清點</button>
       <button class="tab" data-t="follow">📞 未回覆追蹤</button>
       <button class="tab" data-t="roster">👧 學生名單</button>
       <button class="tab" data-t="settings">⚙️ 活動設定</button>
@@ -476,6 +493,8 @@ details.cgroup>summary .sp{flex:1}
     <section class="panel" id="tStats"></section>
 
     <section class="panel" id="tCheckin" hidden></section>
+
+    <section class="panel" id="tGear" hidden></section>
 
     <section class="panel" id="tFollow" hidden></section>
 
@@ -523,6 +542,11 @@ details.cgroup>summary .sp{flex:1}
           <input type="password" id="sNewPw2" placeholder="再輸入一次">
           <button class="pbtn sec" id="bPw">更新密碼</button>
           <div class="okmsg" id="mPw"></div>
+          <hr style="border:none;border-top:1px dashed var(--line);margin:20px 0">
+          <label>老師專用連結（打開就能用，只有「當天報到」和「器材清點」）</label>
+          <div class="hint">連結在 Supabase 執行的 update_staff_gear.sql 第 3 行。想換一個新連結（舊的就會失效）：</div>
+          <button class="pbtn sec" id="bStaffPw">產生新的老師連結</button>
+          <div class="okmsg" id="mStaffPw"></div>
           <hr style="border:none;border-top:1px dashed var(--line);margin:20px 0">
           <label>家長填寫網址</label>
           <div class="linkbox"><code id="sUrl"></code><button class="mini" id="bCopy2">複製</button></div>
@@ -581,6 +605,9 @@ const mock = (() => {
   replies.s5 = { attend:true, adults:1, kids:2, source:'teacher', submitted_at:now(), updated_at:now() };
   const accepting = () => settings.is_open && (!settings.deadline || Date.now() <= new Date(settings.deadline).getTime());
   const admin = p => { if (p !== pw) throw new Error('unauthorized'); };
+  const staff = p => { if (p !== pw && p !== 'demoteam') throw new Error('unauthorized'); };
+  const gear = [['01 餅乾與餐盒','餅乾禮品（幸福商行購買）','10 箱'],['01 餅乾與餐盒','麵包餐盒（中寮）','200 盒'],['02 交通管制','LED 交通指揮棒','2 大 3 小'],['02 交通管制','活動指引牌',''],['03 營火與安全','營火架','1 座'],['03 營火與安全','急救箱','']]
+    .map(([sec, name, qty], i) => ({ id:900 + i, sort:i, sec, name, qty, note:'' }));
   const lookup = (n, c) => {
     const k = keyOf(n); c = (c || '').replace(/\D/g, '');
     if (!k || c.length !== 3) return { ok:false, reason:'format' };
@@ -608,6 +635,17 @@ const mock = (() => {
         return { ok:true };
       }
       case 'xmas_admin_login': return a.p_pw === pw;
+      case 'xmas_staff_login': return a.p_pw === pw ? 'admin' : a.p_pw === 'demoteam' ? 'staff' : null;
+      case 'xmas_staff_data': staff(a.p_pw);
+        return { settings:{ ...settings }, gear, students: students.map(s => ({ id:s.id, class_name:s.class_name, care_class:s.care_class, eng_class:s.eng_class, name:s.name, family_id:s.family_id, checkin_at:s.checkin_at, grp:s.grp, grp_no:s.grp_no, attend:(replies[s.id] || {}).attend ?? null })) };
+      case 'xmas_staff_gear': staff(a.p_pw); return gear;
+      case 'xmas_staff_gear_mark': { staff(a.p_pw); const g = gear.find(x => x.id === a.p_id); g[a.p_stage + '_at'] = a.p_on ? now() : null; g[a.p_stage + '_by'] = a.p_on ? a.p_by : null; return { ok:true }; }
+      case 'xmas_staff_gear_save': staff(a.p_pw);
+        if (a.p_id == null) gear.push({ id:uid++, sort:999, sec:a.p_sec, name:a.p_name, qty:a.p_qty || '', note:a.p_note || '' });
+        else Object.assign(gear.find(x => x.id === a.p_id), { sec:a.p_sec, name:a.p_name, qty:a.p_qty || '', note:a.p_note || '' });
+        return { ok:true };
+      case 'xmas_staff_gear_delete': staff(a.p_pw); gear.splice(gear.findIndex(x => x.id === a.p_id), 1); return { ok:true };
+      case 'xmas_admin_set_staff_pw': admin(a.p_pw); return { ok:true };
       case 'xmas_admin_data': admin(a.p_pw);
         return { settings:{ ...settings }, students: students.map(s => ({ ...s, ...(replies[s.id] || { attend:null, adults:null, kids:null, reason:null, source:null, submitted_at:null, updated_at:null }) })) };
       case 'xmas_admin_save_settings': admin(a.p_pw);
@@ -626,10 +664,10 @@ const mock = (() => {
         if (!n || c.length !== 3 || !a.p_class.trim()) return { ok:false, reason:'format' };
         if (students.some(s => s.id !== a.p_id && keyOf(s.name) === keyOf(n) && s.code === c)) return { ok:false, reason:'duplicate' };
         Object.assign(students.find(s => s.id === a.p_id), { class_name:a.p_class.trim(), name:n, code:c, care_class:(a.p_care || '').trim(), eng_class:(a.p_eng || '').trim(), phone:(a.p_phone || '').replace(/\D/g, ''), parent_name:(a.p_parent || '').trim() }); return { ok:true }; }
-      case 'xmas_admin_checkin': admin(a.p_pw);
+      case 'xmas_admin_checkin': staff(a.p_pw);
         students.filter(s => a.p_ids.includes(s.id)).forEach(s => s.checkin_at = a.p_on ? (s.checkin_at || now()) : null);
         return { ok:true };
-      case 'xmas_admin_checkins': admin(a.p_pw);
+      case 'xmas_admin_checkins': staff(a.p_pw);
         return Object.fromEntries(students.filter(s => s.checkin_at).map(s => [s.id, s.checkin_at]));
       case 'xmas_admin_set_follow': admin(a.p_pw);
         Object.assign(students.find(s => s.id === a.p_id), { follow_status:a.p_status || '', follow_note:(a.p_note || '').slice(0, 500), follow_at:new Date().toISOString() }); return { ok:true };
@@ -793,43 +831,59 @@ $('bSibling').onclick = () => { $('fName').value = ''; $('fCode').value = P.code
 const A = { pw:'', data:null, tab:'stats', statDim:'class_name', rosterDim:'class_name', openGroups:new Set(), fGrade:'', fCare:'', fEng:'', statusFilter:'', q:'', showAttend:false, attDim:'class_name', wGrade:'', wCare:'', wEng:'', wFs:'all', wq:'' };
 
 async function initAdmin() {
+  if (location.hash.startsWith('#team-')) {
+    A.pw = location.hash.slice(6); A.role = 'staff'; A.team = true;
+    if (await loadAdmin()) return;
+    document.body.innerHTML = '<p style="font-size:22px;padding:40px;text-align:center">這個連結已失效，請跟 Maggie 要新的連結 🙏</p>'; return;
+  }
   const saved = ss.get('xmas_pw');
-  if (saved) { A.pw = saved; if (await loadAdmin()) return; }
+  if (saved) { A.pw = saved; A.role = ss.get('xmas_role') || 'admin'; if (await loadAdmin()) return; }
   $('aLogin').hidden = false; $('aApp').hidden = true;
 }
 $('bLogin').onclick = async () => {
   $('mLogin').textContent = '';
   try {
-    const ok = await rpc('xmas_admin_login', { p_pw:$('aPw').value });
-    if (!ok) { $('mLogin').textContent = '密碼不對'; return; }
-    A.pw = $('aPw').value; ss.set('xmas_pw', A.pw); await loadAdmin();
+    let role = null;
+    try { role = await rpc('xmas_staff_login', { p_pw:$('aPw').value }); }
+    catch (e) { role = (await rpc('xmas_admin_login', { p_pw:$('aPw').value })) ? 'admin' : null; }
+    if (!role) { $('mLogin').textContent = '密碼不對'; return; }
+    A.pw = $('aPw').value; A.role = role; ss.set('xmas_pw', A.pw); ss.set('xmas_role', role); await loadAdmin();
   } catch (e) { $('mLogin').textContent = '連線失敗：' + e.message; }
 };
 $('aPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
-$('bLogout').onclick = () => { ss.del('xmas_pw'); A.pw = ''; $('aPw').value = ''; $('aApp').hidden = true; $('aLogin').hidden = false; };
+$('bLogout').onclick = () => { ss.del('xmas_pw'); ss.del('xmas_role'); A.pw = ''; $('aPw').value = ''; $('aApp').hidden = true; $('aLogin').hidden = false; };
 $('bRefresh').onclick = () => loadAdmin();
 
 async function loadAdmin() {
   try {
-    A.data = await rpc('xmas_admin_data', { p_pw:A.pw });
+    if (A.role === 'staff') A.data = await rpc('xmas_staff_data', { p_pw:A.pw });
+    else {
+      A.data = await rpc('xmas_admin_data', { p_pw:A.pw });
+      try { A.data.gear = await rpc('xmas_staff_gear', { p_pw:A.pw }); } catch (e) { A.data.gear = null; }
+    }
   } catch (e) {
+    if (/unauthorized/.test(e.message) && A.team) return false;
     if (/unauthorized/.test(e.message)) { ss.del('xmas_pw'); $('aApp').hidden = true; $('aLogin').hidden = false; return false; }
     alertMsg('讀取失敗：' + e.message); return false;
   }
   $('aLogin').hidden = true; $('aApp').hidden = false;
-  $('aTitle').textContent = A.data.settings.title + '｜回條後台';
+  const staff = A.role === 'staff';
+  $('aTitle').textContent = A.data.settings.title + (staff ? '｜工作人員' : '｜回條後台');
+  document.querySelectorAll('.tab').forEach(t => t.hidden = staff && !['checkin','gear'].includes(t.dataset.t));
+  if (staff && !['checkin','gear'].includes(A.tab)) setTimeout(() => document.querySelector('.tab[data-t=checkin]').click());
+  $('bLogout').hidden = !!A.team;
   if (location.hash === '#checkin' && !A.ciRouted) { A.ciRouted = true; setTimeout(() => document.querySelector('.tab[data-t=checkin]').click()); }
   const y = window.scrollY;
   renderAll();
   requestAnimationFrame(() => window.scrollTo(0, y));
   return true;
 }
-function renderAll() { renderStats(); renderCheckin(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
+function renderAll() { renderCheckin(); renderGear(); if (A.role === 'staff') return; renderStats(); renderFollow(); renderRoster(); renderSettings(); renderPrint(); }
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   A.tab = t.dataset.t;
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  ['stats','checkin','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
+  ['stats','checkin','gear','follow','roster','settings','print'].forEach(k => $('t' + k[0].toUpperCase() + k.slice(1)).hidden = k !== A.tab);
   if (A.stale) { A.stale = false; renderAll(); }
 });
 
@@ -1087,6 +1141,80 @@ function ciPoll() {
       else if (ch) { A.stale = true; renderCiList(); }
     } catch (e) {}
   }, 8000);
+}
+
+/* ---------- 器材清點 ---------- */
+const GS = [['go','🚚 去程'],['setup','🔧 架設好'],['back','📦 回程']];
+const GR = { stage:'', only:false, timer:null, edit:false };
+const me = () => { try { return localStorage.getItem('xmas_me') || ''; } catch (e) { return ''; } };
+function askMe(force) {
+  let n = me();
+  if (!n || force) { n = (prompt('請輸入你的名字（打勾時會記錄是誰點的）', n) || '').trim(); if (n) try { localStorage.setItem('xmas_me', n); } catch (e) {} }
+  return n;
+}
+function renderGear() {
+  const box = $('tGear'); if (!box || !A.data) return;
+  const G = A.data.gear;
+  if (!G) { box.innerHTML = '<p class="hint" style="font-size:18px">器材清單還沒建立：請先到 Supabase 執行 update_staff_gear.sql</p>'; return; }
+  const cnt = k => G.filter(g => g[k + '_at']).length;
+  const secs = [...new Set(G.slice().sort((a, b) => a.sec.localeCompare(b.sec, 'zh-Hant') || a.sort - b.sort || a.id - b.id).map(g => g.sec))];
+  const show = g => !GR.only || (GR.stage ? !g[GR.stage + '_at'] : GS.some(([k]) => !g[k + '_at']));
+  const pill = (g, k, l) => { const at = g[k + '_at'];
+    return `<button class="gp ${at ? 'ok' : ''}" data-gm="${g.id}" data-st="${k}">${at ? '✔ ' : ''}${l.slice(2)}${at ? `<small>${esc(g[k + '_by'] || '')} ${esc(hm(at))}</small>` : '<small>未完成</small>'}</button>`; };
+  box.innerHTML = `
+    <div class="g-top">${GS.map(([k, l]) => `<button class="g-sum ${GR.stage === k ? 'on' : ''}" data-gs="${k}"><b>${l}</b><span>${cnt(k)} / ${G.length}</span><i style="width:${G.length ? cnt(k) / G.length * 100 : 0}%"></i></button>`).join('')}
+      <button class="g-sum all ${GR.stage ? '' : 'on'}" data-gs=""><b>三個都看</b></button></div>
+    <div class="ci-opts"><div class="seg" id="gOnly"><button data-v="0" class="${GR.only ? '' : 'on'}">全部項目</button><button data-v="1" class="${GR.only ? 'on' : ''}">只看未完成</button></div>
+      <span class="hint" style="margin:0">我是：<b>${esc(me() || '（還沒填）')}</b> <a href="#" id="gMe">改</a></span><span class="sp"></span>
+      <button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
+    ${secs.map(sec => { const items = G.filter(g => g.sec === sec).sort((a, b) => a.sort - b.sort || a.id - b.id), vis = items.filter(show);
+      if (!vis.length && !GR.edit) return '';
+      const done = GR.stage ? items.filter(g => g[GR.stage + '_at']).length : items.filter(g => GS.every(([k]) => g[k + '_at'])).length;
+      return `<div class="g-sec"><div class="ci-gh">${esc(sec)}<small>${GR.stage ? '' : '三關都完成 '}${done} / ${items.length}</small>${GR.edit ? `<span class="sp"></span><button class="mini" data-gadd="${esc(sec)}">＋ 新增</button>` : ''}</div>
+        ${vis.map(g => `<div class="g-row ${GS.every(([k]) => g[k + '_at']) ? 'done' : ''}">
+          <div class="g-nm"><b>${esc(g.name)}</b>${g.qty ? `<span class="g-q">${esc(g.qty)}</span>` : ''}${g.note ? `<div class="hint" style="margin:2px 0 0">${esc(g.note)}</div>` : ''}</div>
+          <div class="g-ps">${GR.edit ? `<button class="mini" data-ged="${g.id}">✏️ 修改</button><button class="mini" data-gdel="${g.id}" style="color:var(--red)">刪除</button>`
+            : (GR.stage ? GS.filter(([k]) => k === GR.stage) : GS).map(([k, l]) => pill(g, k, l)).join('')}</div></div>`).join('')}</div>`; }).join('')}
+    ${GR.edit ? '<button class="pbtn sec" id="gAddSec" style="margin-top:14px">＋ 新增一個分類</button>' : ''}`;
+  box.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { GR.stage = b.dataset.gs; renderGear(); });
+  $('gOnly').querySelectorAll('button').forEach(b => b.onclick = () => { GR.only = b.dataset.v === '1'; renderGear(); });
+  $('gMe').onclick = e => { e.preventDefault(); askMe(true); renderGear(); };
+  $('gEdit').onclick = () => { GR.edit = !GR.edit; renderGear(); };
+  box.querySelectorAll('[data-gm]').forEach(b => b.onclick = async () => {
+    const g = G.find(x => x.id === +b.dataset.gm), k = b.dataset.st, on = !g[k + '_at'];
+    const who = askMe(); if (!who) return;
+    if (!on && !confirm(`取消「${g.name}」的${GS.find(x => x[0] === k)[1].slice(2)}？`)) return;
+    const old = [g[k + '_at'], g[k + '_by']];
+    g[k + '_at'] = on ? new Date().toISOString() : null; g[k + '_by'] = on ? who : null; renderGear();
+    try { await rpc('xmas_staff_gear_mark', { p_pw:A.pw, p_id:g.id, p_stage:k, p_on:on, p_by:who }); }
+    catch (e) { [g[k + '_at'], g[k + '_by']] = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); }
+  });
+  const editItem = (g, sec) => {
+    openModal(`<h4>${g ? '修改項目' : '新增項目'}</h4>
+      <label>分類</label><input id="geSec" value="${esc(g ? g.sec : sec)}" list="geSecs"><datalist id="geSecs">${secs.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+      <label>器材名稱</label><input id="geName" value="${esc(g ? g.name : '')}">
+      <label>數量</label><input id="geQty" value="${esc(g ? g.qty : '')}" placeholder="例：3 座、10 箱">
+      <label>備註</label><input id="geNote" value="${esc(g ? g.note : '')}" placeholder="例：誰負責、放哪裡">
+      <div class="acts"><button class="mini" id="mCancel">取消</button><button class="mini pri" id="geOk">儲存</button></div>`);
+    $('mCancel').onclick = closeModal;
+    $('geOk').onclick = async () => {
+      const r = await rpc('xmas_staff_gear_save', { p_pw:A.pw, p_id:g ? g.id : null, p_sec:$('geSec').value.trim(), p_name:$('geName').value.trim(), p_qty:$('geQty').value.trim(), p_note:$('geNote').value.trim() }).catch(e => alertMsg(e.message));
+      if (r && r.ok) { closeModal(); await gearReload(); } else if (r) alertMsg('請填器材名稱');
+    };
+  };
+  box.querySelectorAll('[data-ged]').forEach(b => b.onclick = () => editItem(G.find(x => x.id === +b.dataset.ged)));
+  box.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => editItem(null, b.dataset.gadd));
+  if ($('gAddSec')) $('gAddSec').onclick = () => editItem(null, `${String(secs.length + 1).padStart(2, '0')} 新分類`);
+  box.querySelectorAll('[data-gdel]').forEach(b => b.onclick = async () => {
+    const g = G.find(x => x.id === +b.dataset.gdel); if (!confirm(`刪除「${g.name}」？`)) return;
+    await rpc('xmas_staff_gear_delete', { p_pw:A.pw, p_id:g.id }).catch(e => alertMsg(e.message)); await gearReload();
+  });
+  gearPoll();
+}
+async function gearReload() { try { A.data.gear = await rpc('xmas_staff_gear', { p_pw:A.pw }); renderGear(); } catch (e) {} }
+function gearPoll() {
+  if (GR.timer) return;
+  GR.timer = setInterval(() => { if (A.tab === 'gear' && !document.hidden && A.pw && !GR.edit && $('modal').hidden) gearReload(); }, 8000);
 }
 
 /* ---------- 列印共用 ---------- */
@@ -1565,6 +1693,15 @@ $('bPw').onclick = async () => {
   if (r && r.ok) { A.pw = a; ss.set('xmas_pw', a); $('sNewPw').value = $('sNewPw2').value = ''; $('mPw').innerHTML = '<span style="color:var(--green)">✓ 密碼已更新</span>'; }
 };
 
+$('bStaffPw').onclick = async () => {
+  if (!confirm('產生新的老師連結？舊的連結會馬上失效，要重新傳給老師。')) return;
+  const a = Array.from(crypto.getRandomValues(new Uint8Array(10)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
+  const r = await call('xmas_admin_set_staff_pw', { p_new:a });
+  if (r && r.ok) { const u = location.origin + location.pathname + '#team-' + a;
+    $('mStaffPw').innerHTML = `<div class="linkbox"><code>${esc(u)}</code><button class="mini" id="bCopyTeam">複製</button></div>`;
+    $('bCopyTeam').onclick = () => navigator.clipboard?.writeText(u).then(() => $('bCopyTeam').textContent = '已複製 ✓'); }
+};
+
 /* ---------- 列印通知單 ---------- */
 function qrSvg(text) {
   const q = qrcode(0, 'M'); q.addData(text); q.make();
@@ -1637,7 +1774,7 @@ function alertMsg(t) { openModal(`<h4>提醒</h4><p>${esc(t)}</p><div class="act
 /* ---------- 路由 ---------- */
 let parentInited = false, adminInited = false;
 function route() {
-  const isAdmin = location.hash === '#admin' || location.hash === '#checkin';
+  const isAdmin = location.hash === '#admin' || location.hash === '#checkin' || location.hash.startsWith('#team-');
   $('parentView').hidden = isAdmin; $('adminView').hidden = !isAdmin;
   if (isAdmin && !adminInited) { adminInited = true; initAdmin(); }
   if (!isAdmin && !parentInited) { parentInited = true; initParent(); }
