@@ -1405,7 +1405,7 @@ function renderAward() {
     <div class="ci-chips"><button class="ci-chip ${AW.rk ? '' : 'on'}" data-rk="0">全部<small>${got}/${W.length}</small></button>
       ${ranks.map(r => { const l = W.filter(a => a.rk === r); return `<button class="ci-chip ${AW.rk === r ? 'on' : ''}" data-rk="${r}" style="${AW.rk === r ? `background:${RKC[r]};border-color:${RKC[r]}` : `border-color:${RKC[r]}66`}">${esc(l[0].rank)}<small>${l.filter(a => a.got_at).length}/${l.length}</small></button>`; }).join('')}</div>
     <div class="ci-opts"><div class="seg" id="awSt"><button data-v="" class="${AW.st ? '' : 'on'}">全部</button><button data-v="place" class="${AW.st === 'place' ? 'on' : ''}">還沒放置</button><button data-v="got" class="${AW.st === 'got' ? 'on' : ''}">還沒領取</button></div>
-      <span class="hint" style="margin:0">每一次按都會再確認一次｜我是：<b>${esc(me() || '（還沒選）')}</b> <a href="#" id="awMe">改</a></span></div>
+      <span class="hint" style="margin:0">點一下就完成，每一筆都有紀錄｜我是：<b>${esc(me() || '（還沒選）')}</b> <a href="#" id="awMe">改</a></span></div>
     <div class="aw-grid">${list.map(a => `<div class="aw-card ${a.got_at ? 'got' : a.placed_at ? 'pl' : ''} ${a.teacher === '待補' ? 'awtbd' : ''}" style="--rc:${RKC[a.rk]}">
         <div class="aw-h"><span class="aw-rk">${esc(a.rank)} #${a.no}</span>${a.note ? `<span class="aw-note">${esc(a.note)}</span>` : ''}<span class="sp"></span><span class="aw-sc">${a.score ?? ''}<small>分</small></span></div>
         <div class="aw-nm">${esc(a.name)} ${a.eng && a.eng !== '待補' ? `<small>${esc(a.eng)}</small>` : ''}</div>
@@ -1423,19 +1423,13 @@ function renderAward() {
   box.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => {
     const a = W.find(x => x.id === +b.dataset.aw), st = b.dataset.st, on = !a[st + '_at'];
     const who = askMe(false, () => {}); if (!who) return;
-    const what = st === 'placed' ? '獎盃已經放到頒獎桌上了' : '學生已經領到獎盃了';
-    openModal(`<h4 class="me-h" style="font-size:26px!important">${on ? '請確認' : '要取消嗎？'}</h4>
-      <div class="aw-cf" style="--rc:${RKC[a.rk]}"><span class="aw-rk">${esc(a.rank)} #${a.no}</span><div class="aw-nm" style="font-size:34px">${esc(a.name)} <small>${esc(a.eng && a.eng !== '待補' ? a.eng : '')}</small></div>
-        <div style="font-size:20px;margin-top:6px">${on ? what + '？' : `取消「${st === 'placed' ? '獎盃已放置' : '已領取'}」（原本是 ${esc(a[st + '_by'] || '')} ${esc(hm(a[st + '_at']))} 按的）`}</div></div>
-      <div class="acts" style="gap:12px;margin-top:18px"><button class="pbtn sec" id="mCancel" style="flex:1;margin:0">返回</button><button class="pbtn" id="awOk" style="flex:1;margin:0;${on ? '' : 'background:var(--red)'}">${on ? '✓ 確認' : '確定取消'}</button></div>`);
-    $('modalIn').classList.add('big');
-    $('mCancel').onclick = closeModal;
-    $('awOk').onclick = async () => {
-      closeModal(); const old = [a[st + '_at'], a[st + '_by']];
+    if (!on && !confirm(`取消 ${a.name} 的「${st === 'placed' ? '獎盃已放置' : '已領取'}」？`)) return;
+    (async () => {
+      const old = [a[st + '_at'], a[st + '_by']];
       a[st + '_at'] = on ? new Date().toISOString() : null; a[st + '_by'] = on ? who : null; renderAward();
       try { await rpc('xmas_staff_award_mark', { p_pw:A.pw, p_id:a.id, p_stage:st, p_on:on, p_by:who }); }
       catch (e) { [a[st + '_at'], a[st + '_by']] = old; renderAward(); alertMsg('沒有存到，請再按一次：' + e.message); }
-    };
+    })();
   });
   awardPoll();
 }
