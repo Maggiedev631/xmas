@@ -981,8 +981,8 @@ function renderAttend() {
 /* ---------- 當天報到 ---------- */
 const CI = { g:'', q:'', show:'att', st:'all', timer:null, toastT:null, grp:(() => { try { return localStorage.getItem('xmas_ci_grp') || ''; } catch (e) { return ''; } })() };
 const GRPS = { A:'#C0392B', B:'#1E8449', C:'#2471A3' };
-const STAFF = { A:'Cherry、Vicky', B:'育惠、邱老師、Lyn', C:'依庭、茄茂、加銘' };
-const STAFF_ROLES = [['📸 拍照組','Kiki、意晴、Maggie'],['🛎️ 櫃台','萍、媜'],['💡 燈光・音響','Jackie、蘇'],['🏃 機動人員','加銘']];
+const STAFF = { A:'Cherry、Vicky', B:'育惠、邱老師、Lyn', C:'依庭、茄茂、珈銘（機動人員）' };
+const STAFF_ROLES = [['📸 拍照組','Kiki、意晴、Maggie'],['🛎️ 櫃檯','育萍、鈺偵'],['💡 燈光・音響','Jackie、老蔡'],['🏃 機動人員','珈銘']];
 const hasGrp = () => A.data.students.some(s => s.grp);
 const ciPool = () => CI.grp && hasGrp() ? A.data.students.filter(s => s.grp === CI.grp)
   : A.data.students.filter(s => CI.show === 'all' || (!isWait(s) && s.attend) || s.checkin_at || s.grp);
