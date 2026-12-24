@@ -251,8 +251,14 @@ details.cgroup>summary .sp{flex:1}
 .ci-staffall{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:-4px 0 16px}
 .ci-staffall div{border-left:5px solid var(--gc,#b8a690);background:#fffaf2;border-radius:10px;padding:8px 12px;font-size:16px}
 .ci-staffall b{display:block;font-size:14px;color:var(--gc,#7a6a5a)}
-.me-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
-.me-b{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font-size:18px;font-weight:800;cursor:pointer;color:var(--ink)}
+.modal .in.big{max-width:960px;width:100%;padding:30px 28px}
+@media (max-width:600px){.modal .in.big{padding:22px 16px}}
+.me-h{font-size:32px!important;margin:0 0 6px}
+.me-sub{font-size:17px;color:var(--muted);margin-bottom:18px}
+.me-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.me-b{border:2.5px solid var(--line);background:#fff;border-radius:16px;padding:22px 8px;font-size:26px;font-weight:800;cursor:pointer;color:var(--ink)}
+.me-b.last{background:#fff8e6}
+@media (max-width:600px){.me-grid{grid-template-columns:repeat(2,1fr)}.me-b{font-size:22px;padding:18px 6px}.me-h{font-size:26px!important}}
 .me-b:active{background:#fff1cc}
 .me-b.adm{border-color:var(--gold)}
 @media (max-width:700px){.g-ps{width:100%}.gp{font-size:16px;padding:8px 4px}}
@@ -882,12 +888,7 @@ async function loadAdmin() {
   document.querySelectorAll('.tab').forEach(t => t.hidden = staff && !['checkin','gear'].includes(t.dataset.t));
   if (staff && !['checkin','gear'].includes(A.tab)) setTimeout(() => document.querySelector('.tab[data-t=checkin]').click());
   $('bLogout').hidden = !!A.team;
-  if (!A.meAsked) { A.meAsked = true;
-    if (!me()) setTimeout(() => pickMe());
-    else if (A.team && ADMINS.includes(me())) { const sp = ss.get('xmas_pw');
-      if (sp && ss.get('xmas_role') === 'admin') { A.pw = sp; A.role = 'admin'; A.team = false; history.replaceState(null, '', '#admin'); A.meAsked = true; setTimeout(loadAdmin); }
-      else setTimeout(() => { pickMe(); document.querySelector(`[data-me="${me()}"]`)?.click(); }); }
-    else setTimeout(confirmMe); }
+  if (!A.meAsked) { A.meAsked = true; setTimeout(() => pickMe(null, true)); }
   if (location.hash === '#checkin' && !A.ciRouted) { A.ciRouted = true; setTimeout(() => document.querySelector('.tab[data-t=checkin]').click()); }
   const y = window.scrollY;
   renderAll();
@@ -1167,20 +1168,24 @@ const GR = { stage:'', only:false, timer:null, edit:false };
 const me = () => { try { return localStorage.getItem('xmas_me') || ''; } catch (e) { return ''; } };
 const STAFF_NAMES = [...new Set([...Object.values(STAFF), ...STAFF_ROLES.map(r => r[1])].join('、').split('、').map(s => s.trim()).filter(Boolean))];
 const ADMINS = ['Maggie', '意晴'];
-function pickMe(then) {
-  openModal(`<h4>👋 你是哪位老師？</h4><div class="hint" style="margin:0 0 12px">點一下自己的名字，這台裝置之後會記住</div>
-    <div class="me-grid">${STAFF_NAMES.map(n => `<button class="me-b ${ADMINS.includes(n) ? 'adm' : ''}" data-me="${esc(n)}">${esc(n)}${ADMINS.includes(n) ? ' 🔑' : ''}</button>`).join('')}</div>
-    <div style="display:flex;gap:8px;margin-top:12px"><input id="meOther" placeholder="不在上面？輸入名字" style="flex:1"><button class="mini pri" id="meOk">確定</button></div>
+function pickMe(then, must) {
+  const last = me();
+  openModal(`<h4 class="me-h">👋 你是哪位老師？</h4><div class="me-sub">${must ? '每次打開都要先選自己的名字，' : ''}報到和器材的每一筆紀錄都會記在你的名字下面</div>
+    <div class="me-grid">${STAFF_NAMES.map(n => `<button class="me-b ${ADMINS.includes(n) ? 'adm' : ''} ${n === last ? 'last' : ''}" data-me="${esc(n)}">${esc(n)}${ADMINS.includes(n) ? ' 🔑' : ''}</button>`).join('')}</div>
+    <div style="display:flex;gap:10px;margin-top:16px"><input id="meOther" placeholder="不在上面？輸入名字" style="flex:1;font-size:20px;padding:12px"><button class="pbtn" id="meOk" style="width:auto;margin:0">確定</button></div>
     <div id="meAdm" hidden style="margin-top:14px;border-top:1px dashed var(--line);padding-top:12px">
       <b>🔑 <span id="meAdmN"></span>，請輸入後台密碼</b><div class="hint" style="margin:2px 0 8px">輸入後可以看到全部功能</div>
       <div style="display:flex;gap:8px"><input type="password" id="mePw" placeholder="後台密碼" style="flex:1"><button class="mini pri" id="mePwOk">進入後台</button></div>
       <div id="mePwMsg" style="color:var(--red);margin-top:6px"></div>
       <button class="mini" id="meSkip" style="margin-top:8px">先用一般老師畫面</button></div>`);
+  $('modalIn').classList.add('big'); A.lockModal = true;
   const save = n => { try { localStorage.setItem('xmas_me', n); } catch (e) {} };
   const set = n => { n = n.trim(); if (!n) return; save(n); closeModal(); renderGear(); then && then(n); };
   $('modalIn').querySelectorAll('[data-me]').forEach(b => b.onclick = () => {
     const n = b.dataset.me;
     if (!ADMINS.includes(n) || A.role === 'admin') return set(n);
+    const sp = ss.get('xmas_pw');
+    if (sp && ss.get('xmas_role') === 'admin') { save(n); A.pw = sp; A.role = 'admin'; A.team = false; closeModal(); history.replaceState(null, '', '#admin'); loadAdmin(); return; }
     $('meAdm').hidden = false; $('meAdmN').textContent = n; $('mePw').focus();
     $('meSkip').onclick = () => set(n);
     const go = async () => {
@@ -1228,7 +1233,7 @@ function renderGear() {
     ${GR.edit ? '<button class="pbtn sec" id="gAddSec" style="margin-top:14px">＋ 新增一個分類</button>' : ''}`;
   box.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { GR.stage = b.dataset.gs; renderGear(); });
   $('gOnly').querySelectorAll('button').forEach(b => b.onclick = () => { GR.only = b.dataset.v === '1'; renderGear(); });
-  $('gMe').onclick = e => { e.preventDefault(); askMe(true); };
+  $('gMe').onclick = e => { e.preventDefault(); pickMe(); };
   $('gEdit').onclick = () => { GR.edit = !GR.edit; renderGear(); };
   box.querySelectorAll('[data-gm]').forEach(b => b.onclick = async () => {
     const g = G.find(x => x.id === +b.dataset.gm), k = b.dataset.st, on = !g[k + '_at'];
@@ -1851,8 +1856,8 @@ async function call(fn, args) {
   }
 }
 function openModal(html) { $('modalIn').classList.remove('wide'); $('modalIn').innerHTML = html; $('modal').hidden = false; }
-function closeModal() { $('modal').hidden = true; }
-$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+function closeModal() { $('modal').hidden = true; A.lockModal = false; $('modalIn').classList.remove('big'); }
+$('modal').onclick = e => { if (e.target === $('modal') && !A.lockModal) closeModal(); };
 function alertMsg(t) { openModal(`<h4>提醒</h4><p>${esc(t)}</p><div class="acts"><button class="mini pri" id="mCancel">好</button></div>`); $('mCancel').onclick = closeModal; }
 
 /* ---------- 路由 ---------- */
