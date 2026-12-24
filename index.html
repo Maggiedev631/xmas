@@ -1396,41 +1396,41 @@ function renderAward() {
   const box = $('tAward'); if (!box || !A.data) return;
   const W = A.data.awards;
   if (!W) { box.innerHTML = '<p class="hint" style="font-size:18px">獎盃名單還沒建立：請先到 Supabase 執行 update_award.sql</p>'; return; }
-  const tro = W.filter(a => a.rk < 4), pl = tro.filter(a => a.placed_at).length, got = W.filter(a => a.got_at).length;
+  const tro = W, pl = tro.filter(a => a.placed_at).length, got = W.filter(a => a.got_at).length;
   const ranks = [...new Set(W.map(a => a.rk))].sort();
   const q = AW.q.trim();
-  const M = AW.mode, k = M + '_at', base = M === 'placed' ? tro : W;
+  const M = AW.mode, k = M + '_at', base = W;
   const list = base.filter(a => (!AW.rk || a.rk === AW.rk) && (!q || (a.name + a.eng + a.teacher).toLowerCase().includes(q.toLowerCase()))
     && (!AW.st || (AW.st === 'no' ? !a[k] : !!a[k])));
   box.innerHTML = `
     <div class="g-top aw-mode" style="grid-template-columns:repeat(2,1fr)">
-      <button class="g-sum ${M === 'placed' ? 'on' : ''}" data-mode="placed"><b>🏆 放置獎盃</b><span>${pl} / ${tro.length}</span><em>活動前：把獎盃放到頒獎桌</em><i style="width:${tro.length ? pl / tro.length * 100 : 0}%"></i></button>
+      <button class="g-sum ${M === 'placed' ? 'on' : ''}" data-mode="placed"><b>🏆 放置獎盃・獎牌</b><span>${pl} / ${tro.length}</span><em>活動前：把獎盃、獎牌放到頒獎桌</em><i style="width:${tro.length ? pl / tro.length * 100 : 0}%"></i></button>
       <button class="g-sum ${M === 'got' ? 'on' : ''}" data-mode="got"><b>🙌 學生領取</b><span>${got} / ${W.length}</span><em>頒獎時：學生領到了就點</em><i style="width:${W.length ? got / W.length * 100 : 0}%"></i></button></div>
     <input class="ci-search" id="awQ" placeholder="🔍 輸入學生名字或英文名…" value="${esc(AW.q)}" autocomplete="off">
     <div class="ci-chips"><button class="ci-chip ${AW.rk ? '' : 'on'}" data-rk="0">全部<small>${base.filter(a => a[k]).length}/${base.length}</small></button>
-      ${ranks.filter(r => M === 'got' || r < 4).map(r => { const l = W.filter(a => a.rk === r); return `<button class="ci-chip ${AW.rk === r ? 'on' : ''}" data-rk="${r}" style="${AW.rk === r ? `background:${RKC[r]};border-color:${RKC[r]}` : `border-color:${RKC[r]}66`}">${esc(l[0].rank)}<small>${l.filter(a => a[k]).length}/${l.length}</small></button>`; }).join('')}</div>
+      ${ranks.map(r => { const l = W.filter(a => a.rk === r); return `<button class="ci-chip ${AW.rk === r ? 'on' : ''}" data-rk="${r}" style="${AW.rk === r ? `background:${RKC[r]};border-color:${RKC[r]}` : `border-color:${RKC[r]}66`}">${esc(l[0].rank)}<small>${l.filter(a => a[k]).length}/${l.length}</small></button>`; }).join('')}</div>
     <div class="ci-opts"><div class="seg" id="awSt"><button data-v="" class="${AW.st ? '' : 'on'}">全部</button><button data-v="no" class="${AW.st === 'no' ? 'on' : ''}">${M === 'placed' ? '還沒放置' : '還沒領取'}</button><button data-v="yes" class="${AW.st === 'yes' ? 'on' : ''}">${M === 'placed' ? '已放置' : '已領取'}</button></div>
       <span class="hint" style="margin:0">點一下就完成，每一筆都有紀錄｜我是：<b>${esc(me() || '（還沒選）')}</b> <a href="#" id="awMe">改</a></span></div>
     <div class="aw-grid">${list.map(a => `<div class="aw-card ${a[k] ? 'got' : ''} ${a.teacher === '待補' ? 'awtbd' : ''}" style="--rc:${RKC[a.rk]}">
         <div class="aw-h"><span class="aw-rk">${esc(a.rank)} #${a.no}</span>${a.note ? `<span class="aw-note">${esc(a.note)}</span>` : ''}<span class="sp"></span><span class="aw-sc">${a.score ?? ''}<small>分</small></span></div>
         <div class="aw-nm">${esc(a.name)} ${a.eng && a.eng !== '待補' ? `<small>${esc(a.eng)}</small>` : ''}</div>
         <div class="aw-in">${esc([a.level, a.teacher && a.teacher !== '待補' ? a.teacher + ' 老師' : ''].filter(Boolean).join('・'))}${a.teacher === '待補' ? '<span class="aw-tb">英文名、老師待補</span>' : ''}</div>
-        <div class="aw-tr">${a.rk < 4 ? `🏆 ${esc(a.trophy)}` : '（優勝・沒有獎盃）'}</div>
-        <div class="aw-bs">${M === 'placed' ? `<button class="aw-b ${a.placed_at ? 'ok' : ''}" data-aw="${a.id}" data-st="placed">${a.placed_at ? '✔ 獎盃已放置' : '🏆 獎盃放好了'}${a.placed_at ? `<small>${esc(a.placed_by || '')} ${esc(hm(a.placed_at))}</small>` : '<small>未放置</small>'}</button>`
+        <div class="aw-tr">${a.rk < 4 ? `🏆 ${esc(a.trophy)}` : '🏅 獎牌'}</div>
+        <div class="aw-bs">${M === 'placed' ? `<button class="aw-b ${a.placed_at ? 'ok' : ''}" data-aw="${a.id}" data-st="placed">${a.placed_at ? (a.rk < 4 ? '✔ 獎盃已放置' : '✔ 獎牌已放置') : (a.rk < 4 ? '🏆 獎盃放好了' : '🏅 獎牌放好了')}${a.placed_at ? `<small>${esc(a.placed_by || '')} ${esc(hm(a.placed_at))}</small>` : '<small>未放置</small>'}</button>`
           : `<button class="aw-b ${a.got_at ? 'ok' : ''}" data-aw="${a.id}" data-st="got">${a.got_at ? '✔ 已領取' : '🙌 學生已領取'}${a.got_at ? `<small>${esc(a.got_by || '')} ${esc(hm(a.got_at))}</small>` : '<small>未領取</small>'}</button>`}</div>
-        ${M === 'got' && a.rk < 4 ? `<div class="aw-other">${a.placed_at ? '🏆 獎盃已放置' : '⚠️ 獎盃還沒放置'}</div>` : ''}
+        ${M === 'got' ? `<div class="aw-other">${a.placed_at ? (a.rk < 4 ? '🏆 獎盃已放置' : '🏅 獎牌已放置') : (a.rk < 4 ? '⚠️ 獎盃還沒放置' : '⚠️ 獎牌還沒放置')}</div>` : ''}
       </div>`).join('') || '<p class="hint" style="font-size:18px">這裡沒有人</p>'}</div>`;
   const qi = $('awQ'); let tm;
   qi.addEventListener('input', e => { if (e.isComposing) return; clearTimeout(tm); tm = setTimeout(() => { AW.q = qi.value; renderAward(); const n = $('awQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
   qi.addEventListener('compositionend', () => { AW.q = qi.value; renderAward(); const n = $('awQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
   box.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { AW.rk = +b.dataset.rk; renderAward(); });
-  box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { AW.mode = b.dataset.mode; AW.st = ''; if (AW.mode === 'placed' && AW.rk === 4) AW.rk = 0; try { localStorage.setItem('xmas_aw_mode', AW.mode); } catch (e) {} renderAward(); });
+  box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { AW.mode = b.dataset.mode; AW.st = ''; try { localStorage.setItem('xmas_aw_mode', AW.mode); } catch (e) {} renderAward(); });
   $('awSt').querySelectorAll('button').forEach(b => b.onclick = () => { AW.st = b.dataset.v; renderAward(); });
   $('awMe').onclick = e => { e.preventDefault(); pickMe(); };
   box.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => {
     const a = W.find(x => x.id === +b.dataset.aw), st = b.dataset.st, on = !a[st + '_at'];
     const who = askMe(false, () => {}); if (!who) return;
-    if (!on && !confirm(`取消 ${a.name} 的「${st === 'placed' ? '獎盃已放置' : '已領取'}」？`)) return;
+    if (!on && !confirm(`取消 ${a.name} 的「${st === 'placed' ? '已放置' : '已領取'}」？`)) return;
     (async () => {
       const old = [a[st + '_at'], a[st + '_by']];
       a[st + '_at'] = on ? new Date().toISOString() : null; a[st + '_by'] = on ? who : null; renderAward();
