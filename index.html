@@ -1358,7 +1358,7 @@ function renderGear() {
     <div class="ci-opts"><div class="seg" id="gView"><button data-v="sec" class="${GR.view === 'sec' ? 'on' : ''}">依分類</button>${Z ? `<button data-v="zone" class="${GR.view === 'zone' ? 'on' : ''}">📍 依集中區</button><button data-v="held" class="${GR.view === 'held' ? 'on' : ''}">🙋 拿走中（${G.filter(g => g.holder).length}）</button>` : ''}</div>
       <div class="seg" id="gOnly"><button data-v="0" class="${GR.only ? '' : 'on'}">全部項目</button><button data-v="1" class="${GR.only ? 'on' : ''}">只看未完成</button></div>
       <span class="hint" style="margin:0">我是：<b>${esc(me() || '（還沒填）')}</b> <a href="#" id="gMe">改</a></span><span class="sp"></span>
-      <button class="mini pri" id="gNew">＋ 新增器材</button><button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
+      <button class="mini pri" id="gNew">＋ 新增器材</button>${Z ? '<button class="mini" id="gZones2">📍 集中區管理</button>' : ''}<button class="mini ${GR.edit ? 'pri' : ''}" id="gEdit">${GR.edit ? '✓ 完成編輯' : '✏️ 編輯清單'}</button></div>
     ${view === 'held' && !groups.length ? '<p class="hint" style="font-size:18px">目前沒有人拿走器材 👍</p>' : ''}
     ${groups.map(sec => { const items = G.filter(g => groupOf(g) === sec).sort((a, b) => a.sec.localeCompare(b.sec, 'zh-Hant') || a.sort - b.sort || a.id - b.id), vis = items.filter(show);
       if (!vis.length && !GR.edit && !(view === 'zone' && Z.includes(sec))) return '';
@@ -1387,6 +1387,7 @@ function renderGear() {
     catch (e) { [g.holder, g.holder_at] = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); }
   });
   if ($('gZones')) $('gZones').onclick = manageZones;
+  if ($('gZones2')) $('gZones2').onclick = manageZones;
   box.querySelectorAll('[data-gn]').forEach(b => b.onclick = () => {
     const g = G.find(x => x.id === +b.dataset.gn); const who = askMe(false, () => {}); if (!who) return;
     openModal(`<h4>📝 備註：${esc(g.name)}</h4>
@@ -1417,7 +1418,7 @@ function renderGear() {
       <input id="geSec" value="${esc(g ? g.sec : sec)}" placeholder="或輸入新的分類名稱">
       <label>器材名稱</label><input id="geName" value="${esc(g ? g.name : '')}">
       <label>數量</label><input id="geQty" value="${esc(g ? g.qty : '')}" placeholder="例：3 座、10 箱">
-      ${Z ? `<label>📍 集中區</label><div class="ci-chips" style="margin:2px 0 6px">${['', ...Z].map(z => `<button type="button" class="ci-chip ${st.zone === z ? 'on' : ''}" data-gez="${esc(z)}" style="font-size:14px;padding:6px 10px">${z ? esc(z) : '不放'}</button>`).join('')}</div>` : ''}
+      ${Z ? `<label>📍 集中區</label><div class="ci-chips" style="margin:2px 0 6px">${['', ...Z].map(z => `<button type="button" class="ci-chip ${st.zone === z ? 'on' : ''}" data-gez="${esc(z)}" style="font-size:14px;padding:6px 10px">${z ? esc(z) : '不放'}</button>`).join('')}<button type="button" class="ci-chip" id="geZNew" style="font-size:14px;padding:6px 10px;border-style:dashed">＋ 新增集中區</button></div>` : ''}
       <label>已完成</label><div class="ci-chips" style="margin:2px 0 6px">${GS.map(([k, l]) => `<button type="button" class="ci-chip ${st.stages.has(k) ? 'on' : ''}" data-ges="${k}" style="font-size:14px;padding:6px 10px">${l}</button>`).join('')}
         ${Z ? `<button type="button" class="ci-chip ${st.take ? 'on' : ''}" id="geTake" style="font-size:14px;padding:6px 10px">✋ 我拿走了</button>` : ''}</div>
       <label>📝 備註</label><input id="geNote" value="${esc(g ? g.note : '')}" placeholder="例：誰負責、放哪裡">
@@ -1426,6 +1427,10 @@ function renderGear() {
     $('modalIn').querySelectorAll('[data-gsec]').forEach(b => b.onclick = () => { $('geSec').value = b.dataset.gsec; $('modalIn').querySelectorAll('[data-gsec]').forEach(x => x.classList.toggle('on', x === b)); });
     $('modalIn').querySelectorAll('[data-gez]').forEach(b => b.onclick = () => { st.zone = b.dataset.gez; $('modalIn').querySelectorAll('[data-gez]').forEach(x => x.classList.toggle('on', x === b)); });
     $('modalIn').querySelectorAll('[data-ges]').forEach(b => b.onclick = () => { const k = b.dataset.ges; st.stages.has(k) ? st.stages.delete(k) : st.stages.add(k); b.classList.toggle('on', st.stages.has(k)); });
+    if ($('geZNew')) $('geZNew').onclick = async () => { const z = (prompt('新的集中區名稱（例：後門、舞台右側）') || '').trim(); if (!z || !(await addZone(z))) return;
+      st.zone = z; const b = document.createElement('button'); b.type = 'button'; b.className = 'ci-chip on'; b.dataset.gez = z; b.textContent = z; b.style.cssText = 'font-size:14px;padding:6px 10px';
+      $('modalIn').querySelectorAll('[data-gez]').forEach(x => x.classList.remove('on')); $('geZNew').before(b);
+      b.onclick = () => { st.zone = z; $('modalIn').querySelectorAll('[data-gez]').forEach(x => x.classList.toggle('on', x === b)); }; };
     if ($('geTake')) $('geTake').onclick = () => { st.take = !st.take; $('geTake').classList.toggle('on', st.take); };
     setTimeout(() => $('geName')?.focus(), 50);
     $('geOk').onclick = async () => {
@@ -1460,13 +1465,23 @@ function pickZone(g) {
   const Z = A.data.zones || [];
   openModal(`<h4 class="me-h" style="font-size:24px!important">📍 「${esc(g.name)}」放到哪個集中區？</h4>
     <div class="me-grid">${Z.map(z => `<button class="me-b ${g.zone === z ? 'last' : ''}" data-z="${esc(z)}">${esc(z)}</button>`).join('')}</div>
-    <div class="acts" style="margin-top:16px"><button class="mini" id="zNone">不放集中區</button><button class="mini" id="mCancel">取消</button></div>`);
+    <div style="display:flex;gap:10px;margin-top:16px"><input id="zNew" placeholder="＋ 新增集中區（例：後門、舞台右側）" style="flex:1;font-size:19px;padding:12px"><button class="pbtn" id="zNewOk" style="width:auto;margin:0">新增並放這裡</button></div>
+    <div class="acts" style="margin-top:12px"><button class="mini" id="zNone">不放集中區</button><button class="mini" id="mCancel">取消</button></div>`);
   $('modalIn').classList.add('big');
+  $('zNewOk').onclick = async () => { const z = $('zNew').value.trim(); if (!z) return $('zNew').focus();
+    if (!(await addZone(z))) return; go(z); };
+  $('zNew').onkeydown = e => { if (e.key === 'Enter') $('zNewOk').click(); };
   const go = async z => { closeModal(); const old = g.zone; g.zone = z; renderGear();
     try { await rpc('xmas_staff_gear_zone', { p_pw:A.pw, p_id:g.id, p_zone:z, p_by:whoAmI() }); }
     catch (e) { g.zone = old; renderGear(); alertMsg('沒有存到，請再點一次：' + e.message); } };
   $('modalIn').querySelectorAll('[data-z]').forEach(b => b.onclick = () => go(b.dataset.z));
   $('zNone').onclick = () => go(''); $('mCancel').onclick = closeModal;
+}
+async function addZone(z) {
+  const Z = A.data.zones || [];
+  if (Z.includes(z)) return true;
+  try { await rpc('xmas_staff_zones_save', { p_pw:A.pw, p_zones:[...Z, z], p_by:whoAmI() }); A.data.zones = [...Z, z]; return true; }
+  catch (e) { alertMsg('集中區沒有存到：' + e.message); return false; }
 }
 function manageZones() {
   const Z = (A.data.zones || []).slice();
